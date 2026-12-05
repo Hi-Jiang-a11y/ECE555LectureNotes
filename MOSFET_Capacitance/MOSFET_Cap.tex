@@ -1,0 +1,245 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+
+%}}}
+% ---------- Document ----------
+\title{Lecture Notes 02: MOSFET Capacitance}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+\section{Overview}
+
+\imgright[0.25]{./images/mos_caps.png}{}{
+    The time needed to charge and discharge capacitances is the main component of delay in a
+    CMOS circuit, so we need to know where the capacitances of a MOSFET come from.
+
+    There is a capacitance between almost every pair of terminals. They are nonlinear and
+    voltage-dependent, but can be approximated by constant caps averaged over a switching
+    transition. Two types:
+    \begin{itemize}
+        \item \textbf{Gate capacitance}: channel cap (depends on cutoff / linear / sat) and
+              overlap cap
+        \item \textbf{Diffusion capacitance}: $C_{SB}$, $C_{DB}$
+    \end{itemize}
+}
+
+\section{Simple Models}
+
+\subsection*{Gate Capacitance}
+\imgleft[0.45]{./images/gate_cap_simple.png}{}{
+    The gate and the channel form a parallel-plate capacitor, with the oxide as the dielectric.
+    \[
+        C_{ox} = \frac{\varepsilon_{ox}}{t_{ox}}, \qquad \varepsilon_{ox} = 3.9\varepsilon_0
+    \]
+    $C_{ox}$ is the capacitance \textbf{per unit area}, so the total gate capacitance is
+    \[\boxed{
+        C_G = C_{ox}WL
+    }\]
+}
+
+Since $L$ is usually the minimum feature size for every transistor on a chip, $C_G$ is often
+written per unit width:
+\[
+    C_G = C_\text{permicron}\cdot W, \qquad C_\text{permicron} = C_{ox}L
+\]
+e.g.\ 2\,fF/$\mu$m in 90\,nm and 1\,fF/$\mu$m in 65\,nm. $C_\text{permicron}$ decreases with
+scaling because $t_{ox}$ shrinks more slowly than $L$.
+
+\subsection*{Diffusion Capacitance}
+\imgright[0.35]{./images/diffusion_simple.png}{}{
+    Also called parasitic or depletion capacitance. The depletion region around the
+    source/drain--body PN junctions acts as an insulator between the conducting n$^+$ and p
+    regions, forming $C_{SB}$ and $C_{DB}$.
+
+    It depends on the area and perimeter of the source/drain, junction depth, doping, and
+    voltage. It is comparable to $C_G$ (e.g.\ $\sim$2\,fF/$\mu$m), so diffusion regions are laid
+    out as small as possible.
+}
+
+\section{Detailed Model: Gate Capacitance}
+
+The gate capacitance has two parts:
+\begin{itemize}
+    \item \textbf{Overlap} $C_{GOL}$: independent of bias (ignored in the simple model).
+    \item \textbf{Intrinsic} (over the channel) $C_{GC} = C_{GS} + C_{GD} + C_{GB}$: depends on
+          the operating region. Define
+          \[
+              C_0 = C_{ox}WL
+          \]
+\end{itemize}
+
+\subsection*{Overlap Capacitance}
+\imgleft[0.25]{./images/overlap_cap.png}{}{
+    Even though the source/drain implants are self-aligned to the gate, the dopants still
+    diffuse a small distance $L_D$ under the gate edge, and the gate has fringe fields ending on
+    the source and drain. This gives a constant part of $C_{GS}$ and $C_{GD}$:
+    \[
+        C_{GSOL} = C_{GDOL} = WC_{ox}L_D
+    \]
+    \[
+        C_{GOL} = C_{GSOL} + C_{GDOL}
+    \]
+    $C_{GOL}$ is small, about 0.2--0.4\,fF/$\mu$m.
+}
+
+\subsection*{Intrinsic Capacitance}
+
+The field lines from the gate end on whatever charge balances the gate charge, so the
+intrinsic capacitance goes to the terminal that supplies that charge.
+
+\imgright[0.35]{./images/gate_cap_cutoff.png}{}{
+    \textbf{1. Cutoff} ($V_{GS} < V_{th}$): no channel, so the gate charge is balanced by the
+    depletion charge in the \textbf{body}.
+    \[
+        C_{GS} = C_{GD} = 0, \qquad C_{GB} \le C_0
+    \]
+    As $V_{GS}$ approaches $V_{th}$, the depletion region gets deeper, the ``bottom plate'' moves
+    down from the oxide, and $C_{GB}$ decreases.
+}
+
+\imgleft[0.25]{./images/gate_cap_linear_low.png}{}{
+    \textbf{2. Linear} ($V_{GS} > V_{th}$, small $V_{DS}$): the inversion layer forms and the
+    gate field lines end on the channel electrons, which \textbf{shield} the body:
+    $C_{GB} = 0$.
+
+    At low $V_{DS}$ the channel is uniform, so the charge is shared equally between source and
+    drain:
+    \[
+        C_{GS} = C_{GD} = \frac{C_0}{2} = \frac{WLC_{ox}}{2}
+    \]
+}
+
+\imgleft[0.25]{./images/gate_cap_linear_high.png}{}{
+    As $V_{DS}$ increases (still linear), the channel near the drain becomes less inverted, so
+    more capacitance goes to the source than the drain.
+}
+
+\imgleft[0.25]{./images/gate_cap_sat.png}{}{
+    \textbf{3. Saturation} ($V_{DS} > V_{DSAT}$, $V_{GS} > V_{th}$): the channel is pinched off
+    at the drain, so the drain no longer controls the channel charge. The capacitance is mostly
+    gate-to-source:
+    \[
+        C_{GS} \approx \frac{2}{3}WLC_{ox}, \qquad C_{GB} = 0, \qquad C_{GD} = WL_DC_{ox}
+    \]
+    $C_{GD}$ is only the overlap part, which is much smaller than $C_{GS}$ since $L_D \ll L$.
+}
+
+\subsection*{Summary}
+
+Intrinsic gate capacitance ignoring overlap ($C_0 = C_{ox}WL$):
+
+\begin{center}
+{\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Parameter} & \textbf{Cutoff} & \textbf{Linear} & \textbf{Saturation} \\ \hline
+$C_{GB}$ & $\le C_0$ & 0 & 0 \\ \hline
+$C_{GS}$ & 0 & $C_0/2$ & $\frac{2}{3}C_0$ \\ \hline
+$C_{GD}$ & 0 & $C_0/2$ & 0 \\ \hline
+$C_G = C_{GB}+C_{GS}+C_{GD}$ & $C_0$ & $C_0$ & $\frac{2}{3}C_0$ \\ \hline
+\end{tabular}}
+\end{center}
+
+In practice the transistor keeps switching between regions, so $C_G$ depends strongly on the
+switching activity ($C_G/C_0$ varies from 0.13 to 1.3). For delay calculations, including both
+intrinsic and overlap parts, we usually approximate
+\[\boxed{
+    C_G = C_{ox}WL + 2C_{ox}WL_D
+}\]
+
+\section{Detailed Model: Diffusion Capacitance}
+
+\img[0.85]{./images/diffusion_area_perimeter.png}{}
+
+Consider $C_{SB}$ ($C_{DB}$ is derived the same way). The junction has a \textbf{bottom} and
+\textbf{sidewalls}:
+\begin{itemize}
+    \item Bottom area: $A_S = WL_S$
+    \item Sidewall perimeter: $P_S = 2L_S + W$. The sidewall facing the channel is fabricated
+          to have a much smaller capacitance, so it is dropped (only one $W$).
+\end{itemize}
+\[\boxed{
+    C_{SB} = A_S C_j + P_S C_{jsw}
+}\]
+
+\subsection*{Bottom junction $C_j$ (capacitance per unit area)}
+\[
+    C_j = \frac{C_{j0}}{\left(1+\dfrac{V_{SB}}{\phi_B}\right)^{m}}
+\]
+\begin{itemize}
+    \item $C_{j0}$: junction capacitance at zero bias (process-dependent).
+    \item $\phi_B = V_T\ln\dfrac{N_AN_D}{n_i^2}$: built-in potential, where $V_T = kT/q$ is the
+          thermal voltage.
+    \item $m$: grading coefficient, between 1/3 and 1/2.
+\end{itemize}
+A larger reverse bias $V_{SB}$ widens the depletion region, so $C_j$ decreases.
+
+\subsection*{Sidewall junction $C_{jsw}$ (capacitance per unit length)}
+\[
+    C_{jsw} = \frac{C_{jsw0}}{\left(1+\dfrac{V_{SB}}{\phi_{sw}}\right)^{m_{sw}}}
+\]
+Same form as $C_j$, with its own grading coefficient. For the drain, use $A_D$, $P_D$ and
+$V_{DB}$ instead.
+
+\subsection*{Summary}
+\begin{itemize}
+    \item Diffusion capacitances depend on $V_{SB}$ and $V_{DB}$, so designers use the value
+          averaged over a switching transition. They depend on the operating region and are
+          proportional to the width and length of the diffusion.
+    \item Keep diffusion capacitance (and resistance) small on nodes that switch, such as the
+          source and drain. The body is usually at a constant voltage, so it matters less.
+\end{itemize}
+
+\end{document}

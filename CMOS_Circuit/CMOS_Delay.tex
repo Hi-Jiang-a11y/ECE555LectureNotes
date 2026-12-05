@@ -1,0 +1,184 @@
+\documentclass[12pt]{article}
+\usepackage{amsmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+
+\title{Logical Effort: Calculation of \(p\), \(g\), and \(h\)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Basic Equation}
+
+The normalized delay of a logic gate is
+\begin{equation}
+    \boxed{d = gh + p}
+\end{equation}
+
+where:
+\begin{itemize}
+    \item \(d\): normalized gate delay.
+    \item \(g\): logical effort.
+    \item \(h\): electrical effort.
+    \item \(p\): parasitic delay.
+\end{itemize}
+
+\section{Logical Effort (\(g\))}
+
+Logical effort measures the input capacitance of a gate relative to
+that of a reference inverter with equivalent output drive capability.
+
+\begin{equation}
+    \boxed{g = \frac{C_{\mathrm{in}}}
+    {C_{\mathrm{in,inv}}}}
+\end{equation}
+
+For a simplified CMOS model, input capacitance is proportional to
+the sum of the widths of the transistors connected to the input:
+
+\begin{equation}
+    C_{\mathrm{in}} \propto W_n + W_p
+\end{equation}
+
+Assume the reference inverter has
+\[
+    W_n = 1, \qquad W_p = 2
+\]
+
+Then its normalized input capacitance is
+\[
+    C_{\mathrm{in,inv}} \propto 1 + 2 = 3
+\]
+
+For a two-input NAND gate, assume each NMOS has width \(2\)
+and each PMOS has width \(2\). Each input controls one NMOS and
+one PMOS. Therefore,
+
+\[
+    C_{\mathrm{in,NAND2}} \propto 2 + 2 = 4
+\]
+
+Thus, the logical effort is
+\begin{equation}
+    \boxed{g_{\mathrm{NAND2}} = \frac{4}{3}}
+\end{equation}
+
+\section{Electrical Effort (\(h\))}
+
+Electrical effort measures the load capacitance relative to the
+input capacitance of the gate.
+
+\begin{equation}
+    \boxed{h = \frac{C_{\mathrm{out}}}{C_{\mathrm{in}}}}
+\end{equation}
+
+Here, \(C_{\mathrm{out}}\) is the total load capacitance driven
+by the gate.
+
+For example, if
+\[
+    C_{\mathrm{in}} = 4, \qquad C_{\mathrm{out}} = 20
+\]
+
+then
+\begin{equation}
+    \boxed{h = \frac{20}{4} = 5}
+\end{equation}
+
+If the gate drives \(F\) identical gates, each with input
+capacitance \(C_L\), and there is no other load, then
+
+\begin{equation}
+    C_{\mathrm{out}} = F C_L
+\end{equation}
+
+Therefore,
+\begin{equation}
+    \boxed{h = \frac{F C_L}{C_{\mathrm{in}}}}
+\end{equation}
+
+\section{Parasitic Delay (\(p\))}
+
+Parasitic delay represents the intrinsic delay caused by the
+internal capacitances of a gate, independent of its external load.
+
+From the logical-effort equation,
+\[
+    d = gh + p
+\]
+
+we obtain
+\begin{equation}
+    \boxed{p = d - gh}
+\end{equation}
+
+In practice, \(p\) is usually obtained from a reference table
+or extracted from a delay model.
+
+Typical values in the conventional logical-effort model are:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Gate & \(g\) & \(p\) \\
+\midrule
+Inverter & \(1\) & \(1\) \\
+2-input NAND & \(4/3\) & \(2\) \\
+3-input NAND & \(5/3\) & \(3\) \\
+2-input NOR & \(5/3\) & \(2\) \\
+3-input NOR & \(7/3\) & \(3\) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These values are model-dependent and may vary with transistor
+sizing assumptions and technology.
+
+\section{Complete Example}
+
+Consider a two-input NAND gate with
+\[
+    g = \frac{4}{3}, \qquad p = 2
+\]
+
+Suppose its input capacitance is \(4\) units and its load
+capacitance is \(20\) units.
+
+First, calculate the electrical effort:
+\begin{equation}
+    h = \frac{C_{\mathrm{out}}}{C_{\mathrm{in}}}
+      = \frac{20}{4} = 5
+\end{equation}
+
+Next, calculate the normalized delay:
+\begin{align}
+    d &= gh + p \\
+      &= \frac{4}{3}\times 5 + 2 \\
+      &= \frac{20}{3} + 2 \\
+      &= \frac{26}{3}
+\end{align}
+
+Therefore,
+\begin{equation}
+    \boxed{d \approx 8.67}
+\end{equation}
+
+\section{Summary}
+
+\begin{align}
+    \boxed{g = \frac{C_{\mathrm{in}}}
+    {C_{\mathrm{in,inv}}}} \\
+    \boxed{h = \frac{C_{\mathrm{out}}}{C_{\mathrm{in}}}} \\
+    \boxed{p = d - gh} \\
+    \boxed{d = gh + p}
+\end{align}
+
+\begin{itemize}
+    \item \(g\) depends on the gate structure and its input
+    capacitance relative to a reference inverter.
+    \item \(h\) depends on the load capacitance driven by the gate.
+    \item \(p\) represents the intrinsic parasitic delay of the gate.
+\end{itemize}
+
+\end{document}

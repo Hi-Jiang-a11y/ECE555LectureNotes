@@ -1,0 +1,80 @@
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+
+% ---------- Document ----------
+\title{ECE555 Notes: Title}
+\author{Your Name}
+\date{\today}          % \date{} to hide
+
+\begin{document}
+\maketitle
+
+\section{Section}
+
+\imgleft{example-image-a}{Image on the left.}{%
+  Text on the right. Equations and lists work here:
+  \[
+    I_D = \frac{1}{2}\mu_n C_{ox}\frac{W}{L}(V_{GS}-V_{T})^2
+  \]
+  \begin{itemize}
+    \item Point one.
+    \item Point two.
+  \end{itemize}
+}
+
+\imgright[0.35]{example-image-b}{}{%
+  Text on the left, image on the right (width 0.35, no caption).
+}
+
+\img{example-image-c}{Centered image.}
+
+\end{document}

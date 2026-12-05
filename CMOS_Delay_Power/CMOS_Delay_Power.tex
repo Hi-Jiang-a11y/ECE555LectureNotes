@@ -1,0 +1,231 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+
+%}}}
+% ---------- Document ----------
+\title{Lecture Notes 04: CMOS Delay \& Power}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Delay Definitions (Review)}
+\imgright[0.45]{./images/prop_delay.png}{}{
+    \begin{itemize}
+        \item $t_{pHL}$, $t_{pLH}$: 50\% of the input to 50\% of the output, for the output
+              falling and rising.
+        \item $t_p = \dfrac{t_{pHL}+t_{pLH}}{2}$
+        \item $t_f$, $t_r$: output fall and rise time, 10\%--90\%.
+    \end{itemize}
+}
+
+\section{P/N Ratio ($\beta$ Ratio)}
+
+\textbf{Optimal ratio.} To get a balanced VTC and equal rise/fall times, choose
+$W_P/W_N > 1$ (technology dependent; in FinFETs it is the number of fins). A beta ratio of 1
+($\beta_p=\beta_n$) gives:
+\begin{itemize}
+    \item symmetric rise and fall times,
+    \item equal current drive in both directions,
+    \item both noise margins maximized.
+\end{itemize}
+However, the P/N ratio has only a limited effect on $V_{TH}$, so area can be saved by using a
+smaller ratio and accepting a slightly skewed VTC.
+
+\imgright[0.3]{./images/vtc_skew.png}{}{
+    \textbf{Skewed ratio.} If the P/N ratio is decreased (weaker PMOS):
+    \begin{itemize}
+        \item $t_{pHL}$ gets smaller (better): the relatively stronger NMOS pulls the output
+              low faster for the same input waveform.
+        \item $t_{pLH}$ gets larger (worse): the weaker PMOS pulls the output high more slowly.
+        \item The VTC shifts left ($V_{TH}$ decreases).
+    \end{itemize}
+}
+
+\section{Modeling Propagation Delay}
+
+\imgright[0.25]{./images/rc_model.png}{}{
+    Model the switching inverter as a first-order RC circuit: the ON transistor is a resistor
+    $R_{eq}$ that charges or discharges $C_L$.
+    \[
+        V_{out}(t) = \left(1 - e^{-t/RC}\right)V_{DD}, \qquad \tau = R_{eq}C_L
+    \]
+    \begin{itemize}
+        \item Time to reach 50\%: $t = \ln(2)\,\tau = 0.69\tau$
+        \item Time to reach 90\%: $t = \ln(9)\,\tau = 2.2\tau$
+    \end{itemize}
+    \[\boxed{
+        t_p \propto R_{eq}C_L
+    }\]
+}
+
+\subsection*{Computing $R_{eq}$}
+\begin{itemize}
+    \item A \textbf{unit NMOS} (minimum length, minimum contacted diffusion width) has
+          effective resistance $R$. An NMOS $k$ times wider has resistance $R/k$.
+    \item A \textbf{unit PMOS} has about $1.5R$--$3R$ (technology dependent) because of its lower
+          mobility. This is why the PMOS is made wider in an inverter.
+\end{itemize}
+
+\imgright[0.3]{./images/req_switch.png}{}{
+    In a digital circuit a transistor is either OFF ($V_{GS}<V_T$) or fully ON
+    ($V_{GS}=V_{DD}$), so only these two I--V curves matter: an open switch and a closed switch.
+    The ON device is replaced by $R_{eq}$: the PMOS for $t_{pLH}$, the NMOS for $t_{pHL}$.
+}
+
+\imgleft[0.2]{./images/req_circuit.png}{}{
+    For $t_{pHL}$, assume the NMOS stays in saturation while $V_{out}$ falls from $V_{DD}$ to
+    $V_{DD}/2$ (the 50\% point), so it sinks a constant current $I_{DSAT}$:
+    \[
+        t_{pHL} = \frac{C_L\,\Delta V}{I_{DSAT}} = \frac{C_L V_{DD}}{2I_{DSAT}}
+    \]
+    Writing this as $t_{pHL}=R_{eq}C_L$ gives
+    \[\boxed{
+        R_{eq} = \frac{V_{DD}}{2I_{DSAT}}
+    }\]
+}
+
+\section{Components of $C_L$}
+
+\img[0.6]{./images/cl_components.png}{}
+
+Consider inverter M1/M2 driving inverter M3/M4. The load seen by the driver is
+\[\boxed{
+    C_L = 2C_{GD} + C_{DB1} + C_{DB2} + C_W + C_{G3} + C_{G4}
+}\]
+
+\begin{itemize}
+    \item \textbf{$C_{GD}$}: gate--drain capacitance of the driver. If the devices are mostly in
+          cutoff or saturation, only the overlap part remains:
+          \[
+              C_{GD} = C_{ox}(W_NL_{OL,N} + W_PL_{OL,P})
+          \]
+          It is counted \textbf{twice} (Miller effect): the input and output swing in opposite
+          directions, so the voltage change across $C_{GD}$ is $2V_{DD}$ instead of $V_{DD}$.
+    \item \textbf{$C_{DB1}$, $C_{DB2}$}: drain diffusion capacitances of the driver's PMOS and
+          NMOS. They are nonlinear, voltage-dependent junction caps.
+    \item \textbf{$C_W$}: interconnect (wire) capacitance; it can vary widely.
+    \item \textbf{$C_{G3}$, $C_{G4}$}: gate capacitances of the next stage. They depend on the
+          region of M3 and M4, which changes as $V_{out}$ swings.
+\end{itemize}
+
+\subsection*{$C_{G3}$ and $C_{G4}$ during a transition}
+Take $V_{out}$ rising from 0 to $V_{DD}$ (the slide labels this ``high to low'', but the
+sequence below corresponds to $V_{out}$ rising):
+
+{\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{$V_{out}$} & \textbf{M4 (NMOS)} & \textbf{M3 (PMOS)} \\ \hline
+$0$ & cutoff: $C_{G4}=C_{ox}W_NL_N$, to the body & linear: $C_{G3}=C_{ox}W_PL_P$, split S/D \\ \hline
+$\approx V_{DD}/2$ & saturation: $\frac{2}{3}C_{ox}W_NL_N$ & saturation: $\frac{2}{3}C_{ox}W_PL_P$ \\ \hline
+$V_{DD}$ & linear: $C_{ox}W_NL_N$, split S/D & cutoff: $C_{ox}W_PL_P$ \\ \hline
+\end{tabular}}
+
+\section{Static Power}
+
+\imgright[0.35]{./images/leakage.png}{}{
+    Even when the inputs do not change, current leaks through the transistors:
+    \begin{itemize}
+        \item \textbf{Subthreshold leakage}: source to drain when the device is ``off''. It is
+              becoming very significant as $V_T$ scales down.
+        \item \textbf{Gate tunneling leakage}: through the thin gate oxide.
+        \item \textbf{Junction leakage}: reverse-biased drain--body and source--body
+              junctions. It increases about $10\times$ every $30^\circ$C.
+    \end{itemize}
+}
+
+\subsection*{Mitigating static power}
+\imgright[0.12]{./images/body_bias.png}{}{
+    \begin{itemize}
+        \item \textbf{Dual-$V_T$ processes}: two $V_T$ adjust implants. Low-$V_T$ devices are faster
+              but leak more. Most gates are not on a critical path, so they can use high-$V_T$
+              devices.
+        \item \textbf{Body bias}: $V_T$ increases with $V_{SB}$ (body effect). In sleep mode, let
+              the NMOS sources rise above the substrate and the PMOS sources sag below the
+              N-well, which raises $|V_T|$ and cuts leakage.
+    \end{itemize}
+}
+
+\section{Dynamic Power}
+
+\subsection*{Short-circuit power}
+\imgright[0.3]{./images/short_circuit.png}{}{
+    During switching there is an interval where both the NMOS and PMOS conduct, creating a
+    direct path from $V_{DD}$ to GND (``crowbar'' or ``short-circuit'' current $I_{dp}$).
+    \begin{itemize}
+        \item Usually about 5--10\% of chip power.
+        \item Large instantaneous currents cause noise on the power lines (IR drop).
+    \end{itemize}
+}
+
+\subsection*{Capacitor switching power}
+\img[0.7]{./images/dynamic_power.png}{}
+When the output rises, charge $Q=CV_{DD}$ is drawn from $V_{DD}$ and stored on $C$. When the
+output falls, that charge is dumped to GND. Over one period $T$:
+\[
+    I_{avg} = \frac{CV_{DD}}{T}, \qquad
+    P_{avg} = V_{DD}I_{avg} = \frac{CV_{DD}^2}{T} = CV_{DD}^2 f
+\]
+Not every node switches every cycle, so include the \textbf{switching activity} $\alpha$
+($0<\alpha<1$, set by the workload):
+\[\boxed{
+    P_{dyn} = \alpha CV_{DD}^2 f
+}\]
+\begin{itemize}
+    \item Power is \textbf{quadratic} in $V_{DD}$: halving $V_{DD}$ cuts power by $3/4$.
+    \item The maximum frequency depends on $V_{DD}$: a higher $f$ needs a higher $V_{DD}$.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,232 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+
+%}}}
+% ---------- Document ----------
+\title{Lecture Notes 03: CMOS Inverter}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Static CMOS Inverter}
+
+\imgleft[0.3]{./images/inverter.png}{}{
+    \begin{itemize}
+        \item PMOS is the pull-up, NMOS is the pull-down.
+        \item The body of each transistor is connected to its source (PMOS body to $V_{DD}$,
+              NMOS body to GND), so there is no body effect.
+        \item $C_L$ is the load capacitance at the output (gate caps of the next stage, wires,
+              diffusion caps).
+    \end{itemize}
+}
+
+\imgright[0.3]{./images/switch_model.png}{}{
+    Each transistor can be modeled as a switch with an on-resistance.
+    For any input, exactly one of the two is on:
+    \begin{itemize}
+        \item $V_{in}=0$: PMOS on, NMOS off, $C_L$ charges through $R_{ON,PMOS}$ to $V_{DD}$.
+        \item $V_{in}=V_{DD}$: NMOS on, PMOS off, $C_L$ discharges through $R_{ON,NMOS}$ to GND.
+    \end{itemize}
+    So there is no direct path from $V_{DD}$ to GND in steady state (no static power), and the
+    output swings rail to rail.
+}
+
+\section{Voltage Transfer Characteristic (VTC)}
+
+\imgleft[0.45]{./images/vtc_regions.png}{}{
+    The VTC can be sketched from a few known points:
+    \begin{itemize}
+        \item $0 < V_{in} < V_{tn}$: NMOS off, so $V_{out}=V_{DD}$.
+        \item $V_{DD}-|V_{tp}| < V_{in} < V_{DD}$: PMOS off, so $V_{out}=0$.
+        \item For some $V_{in}$, $V_{out}$ passes through $V_{DD}/2$; this input is
+              defined as the \textbf{switching threshold} $V_{TH}$.
+    \end{itemize}
+    Connecting them with a smooth curve gives the inverter VTC.
+}
+
+\subsection*{Regions of operation}
+{\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{$V_{in}$} & \textbf{NMOS} & \textbf{PMOS} & \textbf{$V_{out}$} \\ \hline
+$0 < V_{in} < V_{tn}$ & cutoff & linear & $V_{DD}$ \\ \hline
+slightly above $V_{tn}$ & saturation & linear & close to $V_{DD}$ \\ \hline
+around $V_{TH}$ & saturation & saturation & steep drop \\ \hline
+slightly below $V_{DD}-|V_{tp}|$ & linear & saturation & close to 0 \\ \hline
+$V_{DD}-|V_{tp}| < V_{in} < V_{DD}$ & linear & cutoff & 0 \\ \hline
+\end{tabular}}
+
+The NMOS starts in cutoff and the PMOS in linear (its $|V_{DS}|$ is tiny since
+$V_{out}\approx V_{DD}$). As $V_{in}$ rises, the NMOS turns on (saturation, because its
+$V_{DS}=V_{out}$ is large), then both saturate in the steep middle part, and finally the NMOS
+goes linear and the PMOS turns off.
+
+\subsection*{Symmetric rise and fall (beta ratio)}
+Since $\mu_p \approx \mu_n/2$, the PMOS is made about \textbf{2$\times$ wider} than the NMOS so
+that both have similar on-resistance. Then the rise and fall times are about equal and
+$V_{TH}\approx V_{DD}/2$.
+
+\section{Noise Margins}
+
+\imgright[0.35]{./images/vtc_def.png}{}{
+    Logic 0 and 1 are represented by voltage ranges, not single values.
+    \begin{itemize}
+        \item $V_{OH}$: minimum HIGH output voltage (not necessarily $V_{DD}$).
+        \item $V_{OL}$: maximum LOW output voltage (not necessarily GND).
+        \item $V_{IL}$: maximum LOW input voltage, where $\dfrac{dV_{out}}{dV_{in}}=-1$.
+        \item $V_{IH}$: minimum HIGH input voltage, where $\dfrac{dV_{out}}{dV_{in}}=-1$.
+        \item $V_{TH}$: $V_{in}$ at which $V_{out}=V_{DD}/2$.
+    \end{itemize}
+}
+
+\imgleft[0.3]{./images/vtc_slope.png}{}{
+    \textbf{Why $dV_{out}/dV_{in}=-1$?} Outside $[V_{IL},V_{IH}]$ the gain magnitude is less than
+    1, so noise on the input is \textbf{attenuated} at the output. Inside, the curve is steep and
+    noise is \textbf{amplified}. $V_{IL}$ and $V_{IH}$ are the last points where noise is not
+    amplified.
+}
+
+\imgright[0.45]{./images/nm_drive_receive.png}{}{
+    A gate is driven by a previous gate. The noise margin is how much noise the signal can pick
+    up between the two and still be read correctly:
+    \[\boxed{
+        NM_L = V_{IL} - V_{OL}, \qquad NM_H = V_{OH} - V_{IH}
+    }\]
+    \begin{itemize}
+        \item $NM_L$: the driver outputs at most $V_{OL}$; the receiver still reads LOW up to
+              $V_{IL}$.
+        \item $NM_H$: the driver outputs at least $V_{OH}$; the receiver still reads HIGH down
+              to $V_{IH}$.
+    \end{itemize}
+}
+
+Inputs between $V_{IL}$ and $V_{IH}$ are in the \textbf{forbidden zone}. We want $V_{IL}$ and
+$V_{IH}$ as close as possible, i.e.\ high gain in the transition region, which gives larger
+noise margins.
+
+\section{Other Gate Properties}
+\begin{itemize}
+    \item \textbf{Directivity}: a change at the output should not be seen at any input. In CMOS
+          this is not perfect, because the gate--drain capacitance couples a small disturbance
+          back to the input.
+    \item \textbf{Fan-out}: number of gates driven. High fan-out means more load and a slower
+          gate.
+    \item \textbf{Fan-in}: number of inputs (e.g.\ NAND4 vs NAND2). High fan-in is slower.
+\end{itemize}
+
+\subsection*{Propagation delay and rise/fall time}
+\img[0.6]{./images/prop_delay.png}{}
+\begin{itemize}
+    \item $t_{pHL}$, $t_{pLH}$: from 50\% of the input to 50\% of the output, for the output
+          falling and rising.
+    \item Average propagation delay:
+          \[\boxed{
+              t_p = \frac{t_{pHL}+t_{pLH}}{2}
+          }\]
+    \item $t_r$, $t_f$: output rise and fall time, measured 10\%--90\% (or 20\%--80\%).
+\end{itemize}
+
+\subsection*{Input slope and output load: Fanout of Four (FO4)}
+\img[0.6]{./images/fo4_setup.png}{}
+The measured delay depends on the input slope and output load, so a standard setup is used:
+\begin{enumerate}
+    \item Inverter i1 is driven by an arbitrary PWL waveform. It also drives a fan-out of four,
+          so its output gives the DUT a \textbf{realistic input slope}.
+    \item The DUT (i2) also drives four inverters, so it has a \textbf{realistic output load}.
+\end{enumerate}
+
+\section{Switching Threshold $V_{TH}$}
+
+At $V_{in}=V_{TH}$ the output is at $V_{DD}/2$, so both transistors have
+$|V_{DS}| = V_{DD}/2$. This is larger than $|V_{GS}-V_T|$ for each device, so \textbf{both are
+in saturation}. For short-channel (velocity-saturated) devices, setting the two currents equal:
+\[
+    C_{ox}W_n\left(V_{TH}-V_{Tn}-\tfrac{V_{DSATn}}{2}\right)v_{sat,n}
+    = C_{ox}W_p\left(V_{DD}-V_{TH}+V_{Tp}-\tfrac{V_{DSATp}}{2}\right)v_{sat,p}
+\]
+
+Assume $V_{Tn}=-V_{Tp}=V_T$, neglect the $V_{DSAT}$ terms, and define
+\[
+    r = \frac{W_p v_{sat,p}}{W_n v_{sat,n}}
+\]
+Solving for $V_{TH}$:
+\[\boxed{
+    V_{TH} = \frac{V_{DD} + \left(\dfrac{V_T}{r} - V_T\right)}{1+\dfrac{1}{r}}
+           = \frac{V_T + r(V_{DD}-V_T)}{1+r}
+}\]
+
+\imgright[0.4]{./images/vth_vs_r.png}{}{
+    \begin{itemize}
+        \item $r=1$ gives $V_{TH}=V_{DD}/2$ (0.6\,V for $V_{DD}=1.2$\,V).
+        \item $V_{TH}$ is not very sensitive to $r$: it only changes from about 0.4\,V to
+              0.75\,V as $r$ goes from 0.25 to 2.5.
+    \end{itemize}
+}
+
+\imgleft[0.2]{./images/vtc_beta.png}{}{
+    The book defines $r$ with the device gain $\beta = \mu C_{ox}W/L$:
+    \[
+        r = \frac{\beta_p}{\beta_n} = \frac{\mu_pW_p}{\mu_nW_n}
+    \]
+    This is the same ratio, since in saturation the ratio of saturation velocities follows the
+    ratio of mobilities. $r$ is called the \textbf{beta ratio}.
+    \begin{itemize}
+        \item $r>1$: $V_{TH} > V_{DD}/2$, a \textbf{HI-skewed} inverter (strong PMOS).
+        \item $r<1$: $V_{TH} < V_{DD}/2$, a \textbf{LO-skewed} inverter.
+    \end{itemize}
+    $r$ moves $V_{TH}$, and it also affects the propagation delay.
+}
+
+\end{document}

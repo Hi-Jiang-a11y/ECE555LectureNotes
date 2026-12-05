@@ -1,0 +1,328 @@
+% {{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+
+% }}}
+\title{Lecture Notes 01: MOSFET Device Operation}
+\author{NeoJuliet}
+\date{}
+
+% ---------- Document ----------
+\begin{document}
+\maketitle
+
+\section{PN Junction}
+
+\imgleft[0.6]{./images/pnjunction.png}{}{%
+    Connecting the P, N material causes creation of a \textbf{depletion region} near the
+    boundary, as the free electrons fill the available holes, and the static positive/negative
+    ions left.
+}
+
+In forward bias (P to +, N to -), the external electric field will push the holes (\text{e-})
+in P(N) side to the depletion region, which will make the depletion region narrower.
+
+Or, forward bias reduces the electric field in the depletion region, according to Gauss's theory,
+fewer ions are needed and the depletion region becomes narrower.
+The potential barrier is lowered, so holes and electrons cross the junction more easily, and the
+diode conducts.
+
+In reverse bias (P to -, N to +), the external electric field will push the holes (\text{e-})
+in P(N) away from the depletion region, which will make the depletion region wider.
+
+\section{MOSFET}
+\imgright[0.4]{./images/MOSFET.png}{}{%
+    In a MOSFET, the source/drain is heavily doped n-type ($\mathrm{n}^+$), so the depletion
+    region extends mainly into the lightly doped p-substrate. Because the positive ions part in
+    depletion region is too thin, all the figures above ignore it.
+}
+
+\imgleft[0.4]{./images/mosfet_bias.png}{}{
+    When a positive voltave is applied to Gate, the positive charge push the holes in P substrate
+    away form the gate, leaves the negative ions.
+
+    When Gate voltage gets larger ($V_{GS} > V_{th}$), holes are too far away and e- left, which
+    forms an N-type \textbf{inversion layer}, which connects the source and drain.
+
+    When $V_{DS}$ is applied, the channel potential increases from S to D, so the channel becomes
+    thinner near the drain, while the depletion region becomes wider (reverse bias).
+}
+
+\imgright[0.4]{./images/mosfet_beyond_pinchoff.png}{}{
+    To form the channel at D, $V_{GS} - V_{DS} > V_{th}$, when $V_{DS}$ reaches $V_{GS} - V_{th}$,
+    the channel thickness at the drain end drops to zero, which is called \textbf{pinch-off}.
+    Beyond pinch-off, the voltage across the channel stays at $V_{GS} - V_{th}$, so the number of
+    electrons reaching the pinch-off point is fixed. These electrons are then swept to the drain
+    by the strong field in the depletion region, so the drain current saturates.
+}
+
+\imgleft[0.4]{./images/mosfet_channel_slice.png}{}{
+    Taking S as voltage reference, the channel potential can be written as:
+    \[
+        V(x), V(0) = 0, V(L) = V_{DS}
+    \]
+
+    $V_{GC} = V_{GS} - V(x)$, the total charge density induced by Gate is:
+    \[
+        Q_\text{total} = C_\text{ox}V_{GC} = C_\text{ox}(V_{GS} - V(x))
+    \]
+    $C_\text{ox} = \varepsilon_\text{ox}/t_\text{ox}$ is the oxide capacitance per unit
+    area.
+}
+
+A portion of this charge is required to establish the depletion region. At threshold, the
+depletion charge is:
+\[
+    Q_\text{dep}(x)=C_{ox}V_{th}
+\]
+
+Therefore the remaining charge forms the inversion layer:
+\[
+    Q_n(x) = Q_\text{total}(x) - Q_\text{dep}(x)
+\]
+(Here we assume $Q_\text{dep}$ will not change after threshold)
+
+Hence,
+\[
+    Q_n(x) = C_\text{ox}(V_{GS} - V_{th} - V(x))
+\]
+
+For this expression to remain valid throughout the entire channel, the inversion charge must
+remain nonnegative. In particular, at the drain end,
+\[
+    Q_n(L) = C_\text{ox}(V_{GS} - V_{th} - V_{DS}) > 0
+\]
+
+Therefore
+\[
+    V_{DS} \le V_{GS} - V_{th}
+\]
+
+For a channel of width $W$, the drain current is
+\[
+    I_D=Q_n(x)Wv_d
+\]
+
+The e- drift velocity is
+\[
+    v_d=\mu_n E_x
+\]
+where $\mu_n$ is the electron mobility.
+
+Therefore,
+\[
+    I_D = \mu_n W Q_n(x)\frac{dV(x)}{dx}
+\]
+
+Substituting the inversion charge density gives
+\[
+    I_D = \mu_n C_{ox}W[V_{GS}-V_{TH}-V(x)]\frac{dV(x)}{dx}
+\]
+
+\[
+    I_D\int_0^L dx = \mu_n C_{ox}W\int_0^{V_{DS}}(V_{GS}-V_{TH}-V)\,dV
+\]
+
+\[\boxed{
+    I_D = \mu_n C_{ox}\frac{W}{L}\left[(V_{GS}-V_{TH})V_{DS}-\frac{V_{DS}^2}{2}\right]
+}\]
+
+At the onset of saturation,
+\[
+    V_{DS,\mathrm{sat}}=V_{GS}-V_{TH}.
+\]
+
+Substituting this boundary condition into the linear-region equation gives the ideal
+saturation current:
+\[\boxed{
+    I_{D,\mathrm{sat}} = \frac{1}{2}\mu_n C_{ox}\frac{W}{L}(V_{GS}-V_{TH})^2
+}\]
+
+\subsection*{Channel Length Modulation}
+Beyond pinch-off, the drain depletion region expands and pushes the pinch-off point toward the
+source, so the effective channel length becomes $L' = L - \Delta L$:
+\[
+    I_D = \frac{1}{2}\mu_n C_{ox}\frac{W}{L-\Delta L}(V_{GS}-V_{TH})^2
+\]
+
+Since $\Delta L \ll L$,
+\[
+    \frac{1}{L-\Delta L} \approx \frac{1}{L}\left(1+\frac{\Delta L}{L}\right)
+\]
+
+$\Delta L$ grows with $V_{DS}$, so we approximate $\Delta L/L \approx \lambda V_{DS}$:
+\[\boxed{
+    I_D \approx \frac{1}{2}\mu_n C_{ox}\frac{W}{L}(V_{GS}-V_{TH})^2(1+\lambda V_{DS})
+}\]
+
+Notes:
+\begin{itemize}
+    \item This is an empirical linear fit. In reality $\Delta L \propto \sqrt{V_{DS}-V_{DS,\mathrm{sat}}}$.
+    \item Strictly, $\Delta L$ only starts growing at pinch-off, so $1+\lambda(V_{DS}-V_{DS,\mathrm{sat}})$
+          is more accurate; since $\lambda$ is small, the simpler $1+\lambda V_{DS}$ is used.
+    \item $\lambda \propto 1/L$: the same $\Delta L$ is a larger fraction of a short channel, so
+          short-channel devices have a larger $\lambda$.
+    \item The saturation lines extrapolate to $V_{DS} = -1/\lambda$, called the
+          \textbf{Early voltage} $V_A = 1/\lambda$. The output resistance is
+          \[
+              r_o = \left(\frac{\partial I_D}{\partial V_{DS}}\right)^{-1} \approx \frac{1}{\lambda I_D}
+          \]
+\end{itemize}
+
+\section{$\mathrm{I_D - V_{DS}}$ Characteristics}
+
+\begin{center}
+    \includegraphics[width=0.5\linewidth]{./images/nmos_id_vds.png}\hfill
+    \includegraphics[width=0.5\linewidth]{./images/pmos_id_vds.png}
+\end{center}
+
+\subsection*{NMOS ($V_{th}>0$)}
+{\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Region} & \textbf{Condition} & \textbf{Drain current} \\ \hline
+Cutoff     & $V_{GS} < V_{th}$ & $I_D = 0$ \\ \hline
+Linear     & $V_{GS} > V_{th}$, \ $V_{DS} < V_{GS}-V_{th}$
+           & $I_D = \mu_n C_{ox}\frac{W}{L}\left[(V_{GS}-V_{th})V_{DS}-\frac{V_{DS}^2}{2}\right]$ \\ \hline
+Saturation & $V_{GS} > V_{th}$, \ $V_{DS} \ge V_{GS}-V_{th}$
+           & $I_D = \frac{1}{2}\mu_n C_{ox}\frac{W}{L}(V_{GS}-V_{th})^2(1+\lambda V_{DS})$ \\ \hline
+\end{tabular}}
+
+\subsection*{PMOS ($V_{th,p}<0$)}
+{\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Region} & \textbf{Condition} & \textbf{Drain current} \\ \hline
+Cutoff     & $V_{SG} < |V_{th,p}|$ & $I_{SD} = 0$ \\ \hline
+Linear     & $V_{SG} > |V_{th,p}|$, \ $V_{SD} < V_{SG}-|V_{th,p}|$
+           & $I_{SD} = \mu_p C_{ox}\frac{W}{L}\left[(V_{SG}-|V_{th,p}|)V_{SD}-\frac{V_{SD}^2}{2}\right]$ \\ \hline
+Saturation & $V_{SG} > |V_{th,p}|$, \ $V_{SD} \ge V_{SG}-|V_{th,p}|$
+           & $I_{SD} = \frac{1}{2}\mu_p C_{ox}\frac{W}{L}(V_{SG}-|V_{th,p}|)^2(1+\lambda V_{SD})$ \\ \hline
+\end{tabular}}
+
+\section{Body Effect}
+\imgleft[0.45]{./images/mosfet_body_effect.png}{}{
+    If the body is biased below the source $V_{SB} > 0$ (reverse bias), so the depletion region under the
+    gate gets wider ($Q_\text{dep}$ increases). 
+
+    The gate charge is still set by $V_{GS}$, and it must be
+    balanced by the electrons in the channel plus the ions in the depletion region:
+    \[
+        Q_G = Q_n + Q_\text{dep}
+    \]
+    $Q_\text{dep}$ increases, therefore $Q_n$ decreases. Which makes $I_D$ smaller.
+
+    If forward bias is applied, $I_D$ will increase.
+}
+
+Equivalently, a larger gate voltage is now needed to form the same channel, i.e.\ the
+threshold voltage increases:
+\[\boxed{
+    V_{th} = V_{th0} + \gamma\left(\sqrt{2\phi_F + V_{SB}} - \sqrt{2\phi_F}\right),
+    \qquad \gamma = \frac{\sqrt{2q\varepsilon_{si}N_A}}{C_{ox}}
+}\]
+where $V_{th0}$ is the threshold voltage at $V_{SB}=0$ and $\gamma$ is the body effect coefficient. A
+heavier substrate doping $N_A$ or a thicker oxide (smaller
+$C_{ox}$) gives a stronger body effect.
+
+\section{Velocity Saturation (Short Channel)}
+\imgright[0.45]{./images/velocity_saturation.png}{}{
+    So far we assumed $v_d = \mu_n \xi$, i.e.\ the electron velocity grows linearly with the
+    lateral field. In reality the velocity saturates at $v_{sat}\approx 10^7$ cm/s when the
+    field exceeds a critical value $\xi_c$. A piecewise model approximates it:
+    \[
+        v =
+        \begin{cases}
+            \mu_n \xi, & \xi < \xi_c \\
+            v_{sat} = \mu_n \xi_c, & \xi \ge \xi_c
+        \end{cases}
+    \]
+}
+
+In a short channel the lateral field $\xi \approx V_{DS}/L$ is large, so the velocity already
+saturates when $V_{DS}$ reaches
+\[
+    V_{DSAT} = \xi_c L = \frac{v_{sat}L}{\mu_n}
+\]
+For short channels $V_{DSAT} < V_{GS}-V_{th}$, so the device enters saturation
+\textbf{early}, at $V_{DS} = V_{DSAT}$ rather than at pinch-off $V_{DS} = V_{GS}-V_{th}$.
+
+\subsection*{Saturation current}
+Substitute $V_{DS}=V_{DSAT}$ into the linear-region equation:
+\[
+\begin{aligned}
+    I_D &= \mu_n C_{ox}\frac{W}{L}\left[(V_{GS}-V_{th})V_{DSAT}-\frac{1}{2}V_{DSAT}^2\right]\\
+        &= \frac{\mu_n V_{DSAT}}{L}\, C_{ox} W\left[(V_{GS}-V_{th})-\frac{1}{2}V_{DSAT}\right]\\
+        &= v_{sat}\, C_{ox} W\left[(V_{GS}-V_{th})-\frac{1}{2}V_{DSAT}\right]
+\end{aligned}
+\]
+using $\mu_n V_{DSAT}/L = \mu_n\xi_c = v_{sat}$. The current no longer depends on $L$, and it
+grows \textbf{linearly} with $V_{GS}-V_{th}$ instead of quadratically.
+
+\subsection*{Summary}
+\textbf{Long channel} (saturation at $V_{DS}=V_{GS}-V_{th}$):
+\[\boxed{
+\begin{aligned}
+    \text{Linear:}\quad & I_D = \mu_n C_{ox}\frac{W}{L}\left[(V_{GS}-V_{th})V_{DS}-\frac{1}{2}V_{DS}^2\right]\\
+    \text{Saturation:}\quad & I_D = \frac{1}{2}\mu_n C_{ox}\frac{W}{L}(V_{GS}-V_{th})^2(1+\lambda V_{DS})
+\end{aligned}
+}\]
+
+\textbf{Short channel, velocity saturated} (saturation at $V_{DS}=V_{DSAT}$):
+\[\boxed{
+\begin{aligned}
+    \text{Linear:}\quad & I_D = \mu_n C_{ox}\frac{W}{L}\left[(V_{GS}-V_{th})V_{DS}-\frac{1}{2}V_{DS}^2\right]\\
+    \text{Saturation:}\quad & I_D = v_{sat} C_{ox} W\left[(V_{GS}-V_{th})-\frac{1}{2}V_{DSAT}\right](1+\lambda V_{DS})\\
+    & \phantom{I_D} = \mu_n C_{ox}\frac{W}{L}\left[(V_{GS}-V_{th})V_{DSAT}-\frac{1}{2}V_{DSAT}^2\right](1+\lambda V_{DS})
+\end{aligned}
+}\]
+
+\end{document}
