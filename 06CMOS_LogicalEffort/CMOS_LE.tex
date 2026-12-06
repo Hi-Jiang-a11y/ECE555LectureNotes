@@ -1,0 +1,338 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+%}}}
+
+% ---------- Document ----------
+\title{Lecture Notes 06: Logical Effort}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+\section{Delay of a Chain of Gates}
+
+\subsection*{Gate in isolation}
+\imgright[0.45]{./images/le_nand_1x_2x.png}{}{
+    If we make a gate $k\times$ larger (all widths $\times k$):
+    \begin{itemize}
+      \item On-resistance drops: $R_{on}\to R/k$;
+      \item Diffusion capacitance grows: $C_{int}\to kC$
+    \end{itemize}
+    ($C_{int}$ comes from the transistors whose drain touches the output, shown in blue).
+}
+So the delay from its \textbf{own} capacitance, $R_{on}C_{int}$, does not change.
+Sizing a gate alone only helps with the \textbf{external} load, and a bigger gate also
+loads the gate before it. Delay must be optimized for a \textbf{chain} of gates.
+
+\subsection*{Chain of gates}
+\imgleft[0.45]{./images/le_chain.png}{}{
+    In a chain, each gate sees three capacitances:
+    \begin{itemize}
+        \item $C_{int}$: its own \textbf{intrinsic} (diffusion) capacitance;
+        \item $C_{out}$: the \textbf{external load} it drives;
+        \item $C_{in}$: its \textbf{input capacitance}, which is the load of the previous gate.
+    \end{itemize}
+}
+
+Logical effort is a model that turns these three into a simple delay formula
+(Sec.~\ref{sec:model}). To compare different gates, everything is measured against a
+reference inverter first.
+
+\section{Reference: the Unit Inverter}
+Take the unit inverter with $W_n=1$, $W_p=\rho=2$, where $\rho=W_p/W_n$ is the \textbf{P/N ratio}.
+(Not the same as the transconductance $\beta=\mu C_{ox}W/L$: equal drive needs $\beta_p=\beta_n$,
+i.e.\ $\rho=\mu_n/\mu_p$)
+
+\textbf{Capacitance $\propto$ width} (models from Lecture Notes 02).
+\begin{itemize}
+  \item \textbf{Gate capacitance.} Every transistor uses the minimum $L$, so
+        \[
+          C_G = C_{ox}WL
+        \]
+        (If include overlap, $C_G = C_{ox}WL + 2C_{ox}WL_D$, still $\propto W$.)
+  \item \textbf{Diffusion capacitance.} The drain--body junction gives
+        \[
+          C_{DB} = A_D C_j + P_D C_{jsw}, \qquad A_D = W L_S,\quad P_D = 2L_S + W ,
+        \]
+        where $L_S$ is the length of the drain diffusion (same form as $C_{SB}$). Both terms grow
+        with $W$, so $C_{DB}$ is roughly $\propto W$.
+\end{itemize}
+So we measure capacitance in units of $C_G$ of a width-1 transistor, and add up the widths of all
+transistors connected to a node.
+
+\textbf{Input:} In drives the gates of both the NMOS and the PMOS (orange), so the previous stage
+must charge their gate capacitance:
+\[
+  C_{in,inv} = C_{G,n} + C_{G,p} = \underbrace{1}_{\text{NMOS}} + \underbrace{2}_{\text{PMOS}} = 3 .
+\]
+
+\textbf{Output:} Out is connected to the drains of both transistors (blue), so the inverter must
+also charge their diffusion capacitance $C_{DB,n}+C_{DB,p}$. Lecture Notes 02 notes that diffusion
+capacitance is comparable to $C_G$ ($\sim$2\,fF/$\mu$m each), so we assume they are equal per unit
+width:
+\[
+  C_{int,inv} = C_{DB,n} + C_{DB,p} = 1 + 2 = 3
+\]
+This assumption makes $p_{inv} = C_{int,inv}/C_{in,inv} = 1$. In real processes the diffusion
+capacitance is often smaller, so $p_{inv}<1$, but $p_{inv}=1$ is used for hand calculation.
+
+\img[0.8]{./images/le_unit_inverter.png}{}
+
+Since $R_{on}\propto 1/W$, any other gate is first sized for the \textbf{same worst-case drive}
+(same $R$) as this inverter: series devices are made $k\times$ wider, parallel devices keep the
+inverter width. Its capacitances are then compared to $C_{in,inv}$ and $C_{int,inv}$.
+
+The time unit is
+\[
+  \tau = R_{inv}\,C_{in,inv},
+\]
+the delay of a unit inverter driving an identical copy of itself, ignoring its own parasitic.
+
+\section{Logical Effort Delay Model}\label{sec:model}
+
+\subsection*{Derivation}
+Take a gate sized to have the same drive as an inverter that is $s\times$ the unit inverter, so its
+resistance is $R = R_{inv}/s$. Define two numbers that describe the gate's \textbf{topology}
+(independent of $s$):
+\[
+  C_{in} = g\cdot s\,C_{in,inv}, \qquad C_{int} = p\cdot s\,C_{int,inv}
+\]
+\begin{itemize}
+  \item $g$ (\textbf{logical effort}): how much more input capacitance the gate needs than an inverter
+        to give the same output current. It is the cost of the logic function.
+  \item $p$ (\textbf{parasitic delay}): how much more diffusion capacitance it has on its output than
+        that inverter.
+\end{itemize}
+The delay is $R$ times the total capacitance on the output:
+\[
+    t = \frac{R_{inv}}{s}\left(C_{out} + C_{inv}\right)
+    = \frac{R_{inv}}{s}\left(C_{out} + p\,s\,C_{int,inv}\right)
+\]
+\[
+    = \frac{R_{inv}C_{out}}{s} + p\,R_{inv}C_{int,inv}
+\]
+With $\tau=R_{inv}C_{in,inv}$:
+\[
+    \frac{t}{\tau} = \frac{t}{R_{inv}C_{in,inv}} = \frac{C_{out}}{sC_{in,inv}} + p
+\]
+With $C_{in} = g\cdot sC_{in,inv}$:
+\[
+    \frac{t}{\tau} = g\cdot \frac{C_{out}}{C_{in}} + p
+\]
+\subsection*{Result}
+\imgright[0.5]{./images/le_delay_vs_h.png}{}{
+    \[\boxed{
+      d = \frac{t}{\tau} = \underbrace{g\,h}_{\text{effort delay } f} + \;p,
+      \qquad h=\frac{C_{out}}{C_{in}}
+    }\]
+    \begin{itemize}
+      \item $h$ (\textbf{electrical effort}, fanout): load compared to the gate's own real input
+            capacitance. Set by sizing.
+      \item $g$ (\textbf{logical effort}): set by topology.
+      \item $p$ (\textbf{parasitic delay}): set by topology, independent of sizing.
+    \end{itemize}
+}
+
+\begin{enumerate}
+  \item \textbf{Intercept $p$}: with no load ($h=0$) the gate still has to charge its own $C_{int}$.
+        NAND2 has more diffusion on its output, so $p_{nand2}=2>p_{inv}=1$.
+  \item \textbf{Slope $g$}: the load adds delay proportional to $h$. For the same $C_{in}$, a NAND2
+        drives less current than an inverter, so its line is steeper: $g_{nand2}=4/3>g_{inv}=1$.
+\end{enumerate}
+
+\section{Calculating $g$ and $p$}
+\img[1]{./images/le_sized_gates.png}{}
+
+Both follow from the definitions above, using a gate sized for the same drive as the unit inverter
+($s=1$).
+
+\subsection*{Logical effort $g$}
+\[
+  g = \frac{C_{in}\text{ of one input of the gate}}{C_{in,inv}}
+    = \frac{W_{n,A}+W_{p,A}}{W_{n,inv}+W_{p,inv}}
+\]
+where the inverter has the same drive as the gate. For the unit inverter $W_{n,inv}=1$,
+$W_{p,inv}=\rho$, so the denominator is $1+\rho$ ($=3$ for $\rho=2$).
+\begin{enumerate}
+  \item Size the gate for the same drive as the unit inverter.
+  \item Add the widths of the transistors on \textbf{one} input (e.g.\ input A).
+  \item Divide by $1+\rho=3$.
+\end{enumerate}
+
+\begin{center}
+\begin{tabular}{lcccc}
+\hline
+Gate & $W_n$ each & $W_p$ each & $C_{in}$ per input & $g$ \\
+\hline
+INV   & 1 & 2 & 3 & $3/3 = 1$ \\
+NAND2 & 2 & 2 & 4 & $4/3$ \\
+NAND3 & 3 & 2 & 5 & $5/3$ \\
+NAND$n$ & $n$ & 2 & $n+2$ & $(n+2)/3$ \\
+NOR2  & 1 & 4 & 5 & $5/3$ \\
+NOR3  & 1 & 6 & 7 & $7/3$ \\
+NOR$n$ & 1 & $2n$ & $2n+1$ & $(2n+1)/3$ \\
+\hline
+\end{tabular}
+\end{center}
+
+With $\rho=1.5$ instead: $C_{in,inv}=2.5$, so $g_{\text{NAND2}}=(2+1.5)/2.5=1.4$ and
+$g_{\text{NOR2}}=(1+3)/2.5=1.6$. The method is the same; only the numbers change.
+
+\subsection*{Parasitic delay $p$}
+\[
+  p = \frac{C_{int}\text{ on the gate's output}}{C_{int,inv}}
+    = \frac{\sum W_{\text{drains on output}}}{W_{n,inv}+W_{p,inv}}
+\]
+again with the inverter of the same drive; for the unit inverter the denominator is $1+\rho$.
+\begin{enumerate}
+  \item Size the gate for the same drive as the unit inverter.
+  \item Add the widths of \textbf{all} transistors whose drain touches the output node (blue in the
+        figure). Internal stack nodes are ignored in this simple model.
+  \item Divide by $1+\rho=3$.
+\end{enumerate}
+
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Gate & Drains on output & $p$ \\
+\hline
+INV   & $1 + 2 = 3$ & $3/3=1$ \\
+NAND2 & 2 PMOS$\times2$ + 1 NMOS$\times2 = 6$ & $6/3=2$ \\
+NAND3 & 3 PMOS$\times2$ + 1 NMOS$\times3 = 9$ & $9/3=3$ \\
+NOR2  & 2 NMOS$\times1$ + 1 PMOS$\times4 = 6$ & $6/3=2$ \\
+NAND$n$ / NOR$n$ & $n\cdot 2 + n = 3n$ \;/\; $n\cdot1+2n=3n$ & $n$ \\
+\hline
+\end{tabular}
+\end{center}
+In general $p\approx n\,p_{inv}$ for an $n$-input NAND or NOR.
+
+\section{$g$ and $p$ for Common Gates}
+\begin{center}
+\begin{tabular}{l|ccccc}
+\hline
+\multicolumn{6}{c}{\textbf{Logical effort $g$}}\\
+Gate type & 1 & 2 & 3 & 4 & $n$ \\
+\hline
+Inverter & 1 & & & & \\
+NAND & & 4/3 & 5/3 & 6/3 & $(n+2)/3$ \\
+NOR & & 5/3 & 7/3 & 9/3 & $(2n+1)/3$ \\
+Tristate / mux & 2 & 2 & 2 & 2 & 2 \\
+XOR, XNOR & & 4, 4 & 6, 12, 6 & 8, 16, 16, 8 & \\
+\hline
+\end{tabular}
+
+\medskip
+\begin{tabular}{l|ccccc}
+\hline
+\multicolumn{6}{c}{\textbf{Parasitic delay $p$}}\\
+Gate type & 1 & 2 & 3 & 4 & $n$ \\
+\hline
+Inverter & 1 & & & & \\
+NAND & & 2 & 3 & 4 & $n$ \\
+NOR & & 2 & 3 & 4 & $n$ \\
+Tristate / mux & 2 & 4 & 6 & 8 & $2n$ \\
+XOR, XNOR & & 4 & 6 & 8 & \\
+\hline
+\end{tabular}
+\end{center}
+NAND is better than NOR ($g$ is smaller) because NOR puts the slow PMOS in series.
+
+\section{Examples}
+For a chain with given sizes and load: look up $g$ and $p$ for each gate, compute
+$h=C_{out}/C_{in}$ from the sizes (a $k\times$ gate has $C_{in}=k\cdot C_{in,\text{unit}}$), then add up
+$d=gh+p$ along the chain.
+
+\subsection*{3$\times$ NAND3 driving $C_{out}=60$}
+\begin{center}
+  \begin{minipage}[c]{0.36\linewidth}
+    \includegraphics[width=\linewidth]{./images/le_nand3_3x.png}
+  \end{minipage}\hspace{2em}
+  \begin{minipage}[c]{0.3\linewidth}
+    \includegraphics[width=\linewidth]{./images/le_inv_3x.png}
+  \end{minipage}
+\end{center}
+A NAND3 sized $s=3\times$ the unit NAND3 drives a load of 60 (e.g.\ four 5$\times$ inverters,
+$4\times15$).
+\par\smallskip
+\textbf{Sizing.} The unit NAND3 has $W_p=2$ (parallel) and $W_n=3$ (3 in series). Scaling by
+$s=3$: $W_p=6$, $W_n=9$.
+\par\smallskip
+
+    \[
+        g=\frac{C_{in}}{C_{in,inv}}=\frac{6+9}{6+3}=\frac53, \qquad
+        h=\frac{C_{out}}{C_{in}}=\frac{60}{15}=4, \qquad
+        p=\frac{C_{int}}{C_{int,inv}}=\frac{6+6+6+9}{6+3}=3
+    \]
+
+
+\subsection*{FO4 inverter}
+\imgright[0.25]{./images/le_fo4.png}{}{
+    An inverter drives 4 copies of itself, so $C_{out}=4C_{in}$:
+    \[
+      g=1,\quad h=4,\quad p=1 \quad\Rightarrow\quad d = 1\cdot4+1 = \mathbf{5}
+    \]
+}
+
+\subsection*{2$\times$ NAND2 $\to$ 5$\times$ inverter $\to$ load of 100}
+\imgleft[0.45]{./images/le_example.png}{}{
+Capacitances in units of the unit NMOS gate ($\rho=2$: unit inverter $C_{in}=3$, unit NAND2 $C_{in}=4$):
+\begin{itemize}
+  \item 5$\times$ inverter: $C_{in}=5\cdot3=15$, so $h=100/15$, $g=1$, $p=1$, and
+        $d_2 = 100/15 + 1 \approx 7.67$.
+  \item 2$\times$ NAND2: $C_{in}=2\cdot4=8$ and its load is the inverter's $C_{in}=15$, so $h=15/8$,
+        $g=4/3$, $p=2$, and $d_1 = \tfrac43\cdot\tfrac{15}{8}+2 = 2.5+2 = 4.5$.
+  \item Total: $D = d_1+d_2 \approx \mathbf{12.17}$.
+\end{itemize}
+}
+
+\end{document}

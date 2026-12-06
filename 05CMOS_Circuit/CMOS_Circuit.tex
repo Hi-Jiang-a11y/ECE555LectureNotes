@@ -1,0 +1,200 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+%}}}
+% ---------- Document ----------
+\title{Lecture Notes 05: CMOS Circuits}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Static Complementary CMOS}
+
+\imgleft[0.6]{./images/pullupdown.png}{}{
+    The output of a static gate is connected to $V_{DD}$ or $V_{SS}$ through a
+    \textbf{low-resistance path}. A \emph{dynamic} circuit instead stores a value temporarily
+    on the capacitance of a high-impedance node i.e, DRAM. The ``C'' in CMOS stands for
+    \textbf{complementary}: the circuit uses both n- and p-devices.
+}
+
+\begin{itemize}
+  \item PUN: PMOS only. It connects $V_{DD}$ to $F$ when $F(\text{In}_1,\dots,\text{In}_N)=1$.
+  \item PDN: NMOS only. It connects $V_{SS}$ to $F$ when $F(\text{In}_1,\dots,\text{In}_N)=0$.
+  \item The PUN and PDN are \textbf{dual} networks; exactly one of them conducts in steady state.
+\end{itemize}
+
+PMOS is a good pull-up device, thus it connects to $V_{DD}$.
+NMOS is a good pull-down device, thus it connects to $V_{SS}$.
+
+\imgright[0.25]{./images/cmosexample.png}{}{
+    \begin{itemize}
+        \item PDN: $C$ in serial with $A \parallel B$, OUT will be connected to $V_{SS}$ when
+            $C(A+B)$ is $1$, which gives $\text{OUT} = \overline{C(A+B)}$
+        \item PUN: $\overline{C}$ in parallel with $\overline{A} \& \overline{B}$, OUT will be connected to $V_{DD}$ when
+            $\overline{C} + \overline{A} \cdot \overline{B}$ is $1$, which gives $\text{OUT} = \overline{C} + \overline{A}\cdot \overline{B}$
+    \end{itemize}
+    \[
+        \overline{C(A+B)} = \overline{C} + \overline{A + B} = \overline{C} + \overline{A} \cdot \overline{B}
+    \]
+    Which is consistent. Among any combinations of $A, B, C$, there's only one network which is connected to $V_{SS}/V_{DD}$, this will
+    aviod a short circuit.
+}
+
+\subsection*{Limits on fan-in}
+More inputs mean $2N$ devices and more capacitance, so $t_p$ gets worse. Series stacks also need \emph{wider} devices, which adds
+still more diffusion and gate capacitance.
+
+A practical limit is about \textbf{4 series NMOS} in the PDN and about \textbf{3 series PMOS} in the PUN.
+
+The PUN limit is lower because PMOS are already wider ($W_p/W_n>1$).
+
+For a large function, break the expression into a
+\textbf{multi-stage} cascade of smaller gates.
+
+\section{Beta Ratio and $W_p/W_n$}
+
+\subsection*{Definitions}
+The strength of a transistor is set by its transconductance parameter
+\[
+  \beta_n = \mu_n C_{ox}\frac{W_n}{L_n},\qquad
+  \beta_p = \mu_p C_{ox}\frac{W_p}{L_p}.
+\]
+The \textbf{beta ratio} compares the pull-up (PMOS) strength to the pull-down (NMOS) strength.
+Since $L$ is kept at its minimum for both devices ($L_p=L_n$),
+\[
+    r = \frac{\beta_p}{\beta_n} = \frac{\mu_p W_p}{\mu_n W_n}.
+\]
+$\mu_p/\mu_n$ is fixed by the process, so the only knob the designer has is the
+\textbf{P/N ratio} $W_p/W_n$.
+
+\subsection*{Goal: equal rise and fall delay}
+Delay is the time to charge or discharge the same $C_L$:
+$t_{pLH}\propto R_{eq,p}C_L$ and $t_{pHL}\propto R_{eq,n}C_L$.
+
+So $t_{pLH}=t_{pHL}$ requires $R_{eq,p}=R_{eq,n}$.
+
+While the output passes through $V_{DD}/2$ the switching transistor is in
+\textbf{saturation}, so
+\[
+    R_{eq} \approx \frac{V_{DD}}{2I_{D,sat}}, \qquad
+    I_{D,sat} = \frac{\beta}{2}(V_{GS}-V_{th})^2 \propto \beta
+\]
+
+Or:
+\[
+    R_{eq} \propto 1/\beta \qquad \boxed{R_{eq} \propto 1/W}
+\]
+
+Equal $R_{eq}$ means equal
+$I_{D,sat}$, i.e.\ equal $\beta$:
+
+\[
+  r=\frac{\beta_p}{\beta_n}=1
+  \quad\Longrightarrow\quad
+  \boxed{\frac{W_p}{W_n} = \frac{\mu_n}{\mu_p}}
+\]
+
+\begin{itemize}
+  \item Ideally $\mu_n\approx 2$--$3\,\mu_p$, so the PMOS is 2--3$\times$ wider.
+  \item In practice velocity saturation hurts the NMOS more and shrinks this gap, so the
+        slides use $W_p/W_n=1.5$.
+\end{itemize}
+
+\section{Sizing Gates}
+
+Choose a \textbf{base inverter} (e.g. $W_n=1$, $W_p=1.5$). Size every other gate so that its
+\emph{worst-case} pull-up and pull-down paths have the \textbf{same resistance (drive strength)} as the base inverter.
+
+\imgleft[0.4]{./images/sizegate.png}{}{
+    \textbf{eg: NOR2} with base inverter $W_p/W_n = 1.5/1$.
+
+    \textbf{Pull-down} (parallel NMOS): the worst case is only one NMOS on (one input high),
+    so one device alone must match the inverter NMOS: $W_n = 1$
+
+    \textbf{Pull-up} (2 series PMOS): the output rises only when both PMOS are on, and their
+    resistances add. To match the inverter PMOS ($R_p/1.5$):
+    \[
+        2\cdot 1/W_p = 1/1.5
+        \;\Rightarrow\; W_p = 3
+    \]
+
+    So the NOR2 has the same worst-case drive as the base inverter.
+}
+
+\section{Gate Optimization}
+\subsection*{Faster Inputs}
+\imgright[0.3]{./images/taperedstacks.png}{}{
+    In a 3-NMOS stack,
+
+    M1 discharges $C_1,C_2,C_L$, M2 discharges $C_2,C_L$, M3 discharges only $C_L$.
+
+    If $A$ is connected to the slowest signal, the circuit need to wait until $M1$ discharges $C_1, C_2, C_L$
+    after arrival.
+
+    Thus we can rearrange the inputs, put the late arriving input
+    to C and the earlier input to A.
+
+    Or, making the stack \textbf{tapered} ($W_{M1}>W_{M2}>W_{M3}$) can reduce delay.
+}
+
+\subsection*{Skewed logic}
+When only one transition direction is critical, skew the P/N ratio of each gate:
+\begin{itemize}
+  \item A gate whose output must \textbf{rise} fast uses a \textbf{high-skew} (large P/N) ratio.
+  \item A gate whose output must \textbf{fall} fast uses a \textbf{low-skew} (small P/N) ratio.
+  \item Along an inverting chain the critical direction alternates, so the skew alternates: high, low, high, \dots
+\end{itemize}
+
+
+\end{document}
