@@ -1,0 +1,393 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+%}}}
+
+% ---------- Document ----------
+\title{Lecture Notes 08: Sequential Circuits and Timing}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Implementing a Static Latch}
+
+\imgright[0.4]{./images/bistable.png}{}{
+\begin{itemize}
+  \item $S_1$ ($V_{in}=0$, $V_{out}=V_{DD}$) and $S_2$ ($V_{in}=V_{DD}$, $V_{out}=0$) are
+        \textbf{stable}: loop gain $<1$, so a small disturbance dies out.
+  \item $U$ (both at $V_M$) is \textbf{unstable}: loop gain $>1$, so any noise is amplified
+        and the loop falls into $S_1$ or $S_2$.
+\end{itemize}
+}
+The strong positive feedback means the pair has only two stable states (\emph{bistable}), so it
+stores one bit. The \emph{store} function is built in; we only need a way to \emph{write} it.
+
+\subsection{A ``basic'' latch (5 transistors)}
+\imgleft[0.45]{./images/latch_basic.png}{}{
+Input D, an enable (NMOS pass gate pg, gate = EN), and the storage loop (forward inverter
+\emph{ff}, feedback inverter \emph{fb}). When EN $=1$, D is written into node n1; when
+EN $=0$, the loop holds n1. Output is $\overline{\rm Q}$ (ff inverts).
+}
+The basic function works, but writing is a problem. Suppose n1 stores 0~V and we write a 1
+(D $=1$, $V_{n1}\to V_{DD}$):
+\begin{enumerate}
+  \item An NMOS pass gate does not pass a strong 1: n1 rises only to $V_{DD}-V_T$ at best.
+  \item The feedback inverter fb \emph{fights back}: it is still driving n1 to 0~V and
+        competes with D.
+\end{enumerate}
+
+\subsection*{Sizing the feedback inverter}
+The write only succeeds if the path from D is stronger than fb. So fb is made \emph{weak}:
+shrink all $W/L$ in fb (keep its P/N ratio). Smaller $W/L$ means lower $I_{DS}$, i.e.\ lower
+drive strength. Note that the strength into n1 also depends on whatever drives D: as long as
+``D's strength'' $>$ fb's strength, n1 can be rewritten.
+
+\subsection{Transmission gate (8 transistors)}
+\imgright[0.45]{./images/latch_tg.png}{}{
+Replace the pass transistor with a transmission gate (NMOS gate = EN, PMOS gate =
+$\overline{\rm EN}$, plus an inverter to make $\overline{\rm EN}$). A TG passes both a strong 0
+and a strong 1, so there is no $V_T$ drop.
+}
+Remaining issues: (1) the input still has to overpower fb (contention), and
+(2) the output loading (below).
+Contention is not only a functional risk; while D and fb fight, there is a direct current
+path, which costs extra power on every write.
+
+\subsection{Clocked feedback (10 transistors)}
+\imgleft[0.45]{./images/latch_tgfb.png}{}{
+Add a TG in the feedback path, driven by the opposite phase ($\overline{\rm EN}$ on the NMOS
+gate). During a write (EN $=1$) the feedback is disconnected, so there is no contention and fb
+does not need to be weak. When EN $=0$ the input TG is off and the loop is closed.
+}
+This topology was very popular for a long time and is still used. Its weaknesses are all on
+the \emph{output side}, because the output node $\overline{\rm Q}$ is part of the memory loop:
+\begin{enumerate}
+  \item output coupling (victim/attacker),
+  \item charge-share back writing,
+  \item loading from the output capacitance.
+\end{enumerate}
+
+\subsection*{Problem 1: output coupling}
+\img[0.55]{./images/latch_outcouple.png}{}
+A neighbouring wire (the \emph{attacker}) running parallel to the output makes a fast
+$V_{DD}\to 0$ transition. Through $C_{LL}$ it pulls charge out of the output node
+(the \emph{victim}), so $\overline{\rm Q}$ dips. If $\overline{\rm Q}$ drops below the switching
+point of fb (roughly $V_{DD}-V_T$), fb starts to raise n1; if n1 rises above the switching point
+of ff, the whole loop flips and the stored bit is lost.
+
+\subsection*{Problem 2: charge-share back writing}
+\img[0.55]{./images/latch_chargeshare.png}{}
+The latch drives a pass gate (TG) into a load capacitance $C$ that holds the opposite value
+(here $C$ is at 0~V while $\overline{\rm Q}=V_{DD}$). When this TG turns on, the charge on the
+output node is shared with $C$ and the output dips. Each time the TG opens, some more charge is
+lost. A large enough dip writes back into the loop, as in Problem~1.
+
+\subsection*{Problem 3: loading from the output capacitance}
+\imgright[0.4]{./images/latch_load.png}{}{
+The output is connected directly to the load $C_L$. To write the opposite value, the output
+must swing through the switching point of fb. If $C_L$ is large, the output slope is slow, so
+the latch timing (setup, hold, rise/fall times) becomes a function of $C_L$, i.e.\ of whatever
+the designer connects to it. This is unacceptable.
+}
+
+\subsection{Output buffer (12 transistors)}
+\imgright[0.42]{./images/latch_outbuf.png}{}{
+Buffer the output separately from the memory loop:
+\begin{itemize}
+  \item the internal node n1 is decoupled from the output,
+  \item a disturbance on Q (Problems 1, 2) does not enter the loop,
+  \item $C_L$ only loads the buffer, so the setup time no longer depends on $C_L$ (Problem 3).
+\end{itemize}
+Since the buffer inverts, the output is now Q instead of $\overline{\rm Q}$.
+}
+
+\subsection{Input coupling and input buffer (14 transistors)}
+\imgright[0.42]{./images/latch_incouple.png}{}{
+The same coupling can happen at the input. Scenario: D $=0$~V, the latch is not enabled
+(EN $=0$), and n1 holds 1 (2.5~V). A wire parallel to D switches $2.5\to0$~V and couples D
+\emph{below} 0~V. The NMOS of the TG has gate $=0$ and source $=$ D $<0$, so
+$V_{GS}>0$ (above $V_T$ if the dip is large) and it turns on: a 0 is written into n1 even though
+the latch is off.
+}
+\imgright[0.42]{./images/latch_14t.png}{}{
+Fix: add a buffer (inverter) at the D input. The TG is now driven by a local inverter, not by a
+long wire, so D cannot be coupled below ground at the TG.
+(The extra inversion is compensated by the output inverter.)
+}
+
+\subsection{Robustness vs.\ size}
+\begin{center}
+\begin{tabular}{|l|c|l|}
+\hline
+Step & Transistors & Fixes \\ \hline
+nMOS pass gate + loop & 5 & basic function \\
+pass gate $\to$ TG & 8 & $V_T$ drop \\
+TG in feedback & 10 & contention (sizing, power) \\
+output inverter & 12 & output coupling, charge sharing, $C_L$-dependent timing \\
+input inverter & 14 & input coupling (negative D) \\ \hline
+\end{tabular}
+\end{center}
+The last fix only matters for extreme line-to-line coupling with a fast attacker on the input;
+99.99\% of latches may not need it. 
+
+\subsection{From latch to flip-flop}
+\imgright[0.48]{./images/flop_ms.png}{}{
+A rising-edge flip-flop is a pair of back-to-back latches (master--slave):
+\begin{itemize}
+  \item clk $=0$: master transparent ($Q_M$ follows D), slave opaque (Q holds).
+  \item clk $=1$: master opaque (holds the D sampled at the rising edge), slave transparent
+        (Q $=Q_M$).
+\end{itemize}
+So Q only changes right after the rising edge.
+}
+Building it from the latch above:
+\begin{itemize}
+  \item The master does not need its own output inverter (to provide $Q_M$): its load is known
+        (the slave latch), not an arbitrary $C_L$ chosen by a designer.
+  \item The inverter that generates $\overline{\rm clk}$ can be shared by both latches.
+\end{itemize}
+
+\subsection{Measuring $t_{SU}$ and clk2q of a flop}
+\imgright[0.38]{./images/tsu_clk2q.png}{}{
+Sweep how close to the clock edge D arrives:
+\begin{itemize}
+  \item As the D-to-clk time is reduced, the flop does \emph{not} fail immediately. Instead,
+        clk2q starts to \emph{push out} (increase).
+  \item Eventually it hard-fails (D before the edge is not sampled at Q after the edge).
+  \item Before that, there is a point where $t_{SU}+t_{clk2q}$ is \emph{minimum}.
+\end{itemize}
+}
+This minimum point defines the true $t_{SU}$ and clk2q: $t_{SU}$ is the delay from the input
+slope (at this point) to the clock edge, and clk2q is the delay from the clock edge to the output
+slope. Using it gives the smallest total time that a path must budget for the flop.
+
+\section{Timing Parameters of Latches and Flip-Flops}
+
+\subsection{Positive latch}
+\img[0.68]{./images/latch_params.png}{}
+\begin{itemize}
+  \item \textbf{$t_{pcq}$} (clock-to-Q): D arrives \emph{before} $\Phi$ rises. Worst-case delay
+        from the rising edge of $\Phi$ until Q settles at the new value.
+  \item \textbf{$t_{pdq}$} (D-to-Q): D arrives while $\Phi$ is high (transparent). Worst-case
+        delay with which Q follows D.
+  \item \textbf{Setup time $t_{setup}$}: what if D changes just \emph{before} the falling
+        edge?
+  \item \textbf{Hold time $t_{hold}$}: what if D changes just \emph{after} the falling edge?
+\end{itemize}
+
+\subsection*{Setup time}
+\emph{Definition:} the time before the latch turns opaque within which D is not allowed to
+change.\\
+\emph{Circuit origin:} the new D must reach \emph{every} storage node (in our latch: n1 and the
+node after ff) before the latch closes. So
+\[
+t_{setup} = \max(\text{delay from D to each storage node}) + \text{margin}.
+\]
+
+\subsection*{What is contamination?}
+A value is \emph{contaminated} as soon as it is no longer a valid logic level. It does not have
+to flip:
+\begin{itemize}
+  \item a logic 0 is contaminated when $v$ rises from $v<V_{IL}$ to $v>V_{IL}$,
+  \item a logic 1 is contaminated when $v$ falls from $v>V_{IH}$ to $v<V_{IH}$.
+\end{itemize}
+That is, it only has to make the logic value \emph{questionable}.
+
+\subsection*{Hold time}
+\emph{Definition:} the time after the latch turns opaque within which D is not allowed to
+change.\\
+\emph{Circuit origin:} after the falling edge, the input TG takes some time to turn fully OFF.
+If a new D reaches n1 before that, n1 is contaminated. So
+\[
+t_{hold} = t_{\text{latch OFF}} - t_{\text{contamination (D}\to\text{n1)}} + \text{margin}.
+\]
+With an input inverter in front of the TG, the contamination path is longer, so the hold time is
+smaller (it can even be negative).
+
+\subsection{Rising-edge flip-flop}
+\img[0.65]{./images/ff_params.png}{}{}
+The same questions, but around the \emph{rising} edge (where the master latch closes):
+\begin{itemize}
+  \item \textbf{$t_{pcq}$}: worst-case delay from the rising edge of $\Phi$ to Q (D arrived
+        well before the edge). Also written $t_{p,c\text{-}q}$ or clk2q.
+  \item \textbf{$t_{setup}$}: time before the rising edge in which D must not change.
+        Origin: max delay from D to every storage node of the \emph{first} latch, before it
+        turns OFF, $+$ margin.
+  \item \textbf{$t_{hold}$}: time after the rising edge in which D must not change.
+        Origin: the first latch must be OFF before any internal storage node is
+        contaminated: $t_{\text{OFF}} - t_{\text{contamination}}$ $+$ a big margin.
+\end{itemize}
+A flop has no $t_{pdq}$: it is never transparent from D to Q.
+
+\subsection*{Summary}
+\begin{center}
+\begin{tabular}{|l|l|c|c|}
+\hline
+Symbol & Meaning & Positive latch & Rising-edge FF \\ \hline
+$t_{pdq}$ & D-to-Q propagation delay & \checkmark & -- \\
+$t_{pcq}$ & clk-to-Q propagation delay & \checkmark & \checkmark \\
+$t_{ccq}$ & clk-to-Q contamination delay & \checkmark & \checkmark \\
+$t_{setup}$ & setup time & before falling edge & before rising edge \\
+$t_{hold}$ & hold time & after falling edge & after rising edge \\ \hline
+\end{tabular}
+\end{center}
+$t_{ccq}$ (also $t_{c,c\text{-}q}$) is the \emph{minimum} clk-to-Q delay: the earliest time Q
+can start to change (be contaminated) after the edge. It is needed for the hold constraint.
+
+%=====================================================================
+\section{Timing Constraints}\label{sec:constraints}
+
+\subsection{Delay of a combinational block}
+For CLB$_j$, taken over all input sequences and all paths in the block:
+\begin{itemize}
+  \item \textbf{Propagation delay $t_{pd}$}: worst-case (\emph{maximum}) time to compute the
+        correct output for any input pattern. Usually found by static timing analysis, which
+        adds the maximum delay of every gate and wire along every path. Related to
+        \emph{setup}.
+  \item \textbf{Contamination delay $t_{cd}$}: worst-case (\emph{minimum}) time for any input
+        change to contaminate the previous output value (output leaves the valid 0/1 range).
+        Related to \emph{hold}.
+\end{itemize}
+
+\subsection{Setup (max-delay) constraint}
+\img[0.62]{./images/setup_timing.png}{}
+Follow the slowest path from F1 to F2:
+\begin{enumerate}
+  \item Arrival: at the edge, F1 launches; Q1 is valid after $t_{pcq}$.
+  \item Time in the CLB: D2 is valid after another $t_{pd}$.
+  \item Constraint: D2 must be stable $t_{setup}$ before the next edge.
+\end{enumerate}
+\[
+\boxed{t_{pcq} + t_{pd} + t_{setup} \le T_{clk}}
+\]
+$t_{setup}+t_{pcq}$ is the \emph{sequencing overhead}: the part of the cycle that the logic
+cannot use. A setup violation can always be fixed by slowing the clock (larger $T_{clk}$).
+
+\subsection{Real flops: hold (min-delay) constraint}
+\img[0.62]{./images/hold_timing.png}{}
+Now follow the \emph{fastest} path. The same edge that makes F2 capture
+D2 also makes F1 launch new data. Q1 can change $t_{ccq}$ after the edge, and D2 is contaminated
+$t_{cd}$ later. D2 must stay stable for $t_{hold}$ after the edge:
+\[
+    \boxed{t_{hold} \le t_{ccq} + t_{cd}}
+\]
+This is a \emph{race}: the next sample must not reach D2 before the hold time has passed.
+$T_{clk}$ does not appear, so a hold violation cannot be fixed by slowing the clock: the chip
+fails at every frequency. The fix is to add delay (buffers) to the short paths.
+
+%=====================================================================
+\section{Clock Skew}
+
+\img[0.68]{./images/skew_tree.png}{}
+The global clock (gclk) is distributed through a ``balanced'' tree, but on-die variation and
+load mismatch make the delays to different flops different (here 0.3~ns vs.\ 0.4~ns). Every
+flop sees the same period, but the edges arrive at different times. The difference is the
+\emph{clock skew}.
+
+The skew between two flops is
+\[
+t_{skew} = \bigl|\,t_{\text{clk,capture}} - t_{\text{clk,launch}}\,\bigr|.
+\]
+In design we usually only know this bound, not which clock arrives first, so each constraint
+must be checked with the skew in its \emph{worst} direction. Below, clk$_1$ is the launch clock
+(F1) and clk$_2$ is the capture clock (F2).
+
+\subsection{Setup constraint: worst case}
+\img[0.62]{./images/setup_timing_skew.png}{}
+Worst case for setup: the capture clock clk$_2$ arrives $t_{skew}$ \emph{earlier}. $t_{pcq}$
+still starts at the clk$_1$ edge, but $t_{setup}$ is now measured before an edge that comes
+$t_{skew}$ sooner, so the cycle available to the logic shrinks by $t_{skew}$:
+\[
+\boxed{t_{pcq} + t_{pd} + t_{setup} + t_{skew} \le T_{clk}}
+\qquad\Longleftrightarrow\qquad
+t_{pd} \le T_{clk} - t_{setup} - t_{pcq} - t_{skew}.
+\]
+
+\subsection{Hold constraint: worst case}
+\img[0.62]{./images/hold_timing_skew.png}{}
+Worst case for hold: the capture clock clk$_2$ arrives $t_{skew}$ \emph{later}. $t_{ccq}$ starts
+at the clk$_1$ edge, but F2 needs D2 stable until $t_{hold}$ after \emph{its own} edge, i.e.\
+until $t_{skew}+t_{hold}$ after the launch edge:
+\[
+\boxed{t_{skew} + t_{hold} \le t_{ccq} + t_{cd}}
+\]
+
+The two worst cases are opposite directions (setup: capture early; hold: capture late). Since
+we do not know the direction, we must assume both, so skew always eats into \emph{both}
+budgets: it lowers the maximum frequency and makes hold harder to meet.
+
+\subsection{Example}
+\imgright[0.45]{./images/example_circuit.png}{}{
+Flops: $t_{pcq} = t_{ccq} = 2$~ns, $t_{SU} = 1$~ns, $t_{hold}=3$~ns.
+The logic has a slowest path of 28~ns and a fastest path of 1~ns.
+$T_{clk}=30$~ns ($f_{clk}=33.3$~MHz). Does it work?
+}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|c|l|l|}
+\hline
+ & Setup: $t_{SU}+t_{pcq}+t_{pd}+t_{skew} \le T_{clk}$ & Hold:
+$t_{skew}+t_{hold} \le t_{ccq}+t_{cd}$ \\ \hline
+$t_{skew}=0$ & $1+2+28 = 31 \le 30$? \textbf{No} & $3 \le 2+1 = 3$ \quad OK (just met) \\
+$t_{skew}=1$~ns & $1+2+28+1 = 32 \le 30$? \textbf{No} & $1+3 = 4 \le 3$? \textbf{No} \\ \hline
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item No skew: setup fails ($T_{clk}\ge 31$~ns needed); hold is exactly met.
+  \item Worst-case skew of 1~ns: setup now needs $T_{clk}\ge 32$~ns, and hold fails
+        ($t_{hold}$ may be at most 2~ns). The hold failure cannot be fixed by slowing the clock;
+        we must add delay to the 1~ns path (at least 1~ns more).
+\end{itemize}
+
+\end{document}
