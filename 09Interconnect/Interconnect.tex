@@ -1,0 +1,275 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+%}}}
+
+% ---------- Document ----------
+\title{Lecture Notes 09: Interconnect}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Wire Capacitance and Cross Talk}
+
+\img[0.85]{./images/ic_old_new.png}{}
+\begin{itemize}
+  \item \textbf{Old:} wires were wide, flat (low aspect ratio) and widely spaced. There was very
+        little line-to-line capacitance and little fringing, so the wire could be modeled
+        accurately as \emph{one lumped parallel-plate capacitance to ground}.
+  \item \textbf{Scaled:} as the width and spacing shrank, the height did not shrink (or even
+        grew) to win back some of the conductance lost by narrowing the line. A typical wire is
+        now \emph{taller than it is wide}. The fringe and line-to-line ($C_{LL}$) components
+        increase, and the parallel plate is only a small part of the total.
+\end{itemize}
+
+\imgright[0.38]{./images/ic_cap_rule.png}{}{
+This is the trend of Fig.~8.7 in the textbook (middle conductor sandwiched between two others
+at minimum spacing). As the design rule shrinks:
+\begin{itemize}
+  \item $C_{ground}$ (to the substrate) goes down, since the wire is narrower,
+  \item $C_{line\text{-}line}$ goes up quickly, since neighbours are closer,
+  \item so $C_{total}$ does not go down; it eventually rises.
+\end{itemize}
+}
+The sidewall and fringe capacitance not only raise the total capacitance (more delay and
+power), but also create a new noise problem: \textbf{cross talk} through the line-to-line
+capacitance (the victim/attacker events of Lecture Notes 08).
+
+\subsection*{Mitigating cross talk}
+\img[0.95]{./images/ic_mitigate.png}{}
+\begin{enumerate}
+  \item \textbf{Spacing.} Spread the wires out. This reduces $C_{LL}$, and lower capacitance
+        also lowers power ($P = CV^2 f$). Not always possible because of area (real-estate)
+        limits.
+  \item \textbf{Shielding.} Put $V_{DD}$/$V_{SS}$ lines between signals. The field lines end on
+        the supply lines, so there is no signal-to-signal victim/attacker. The supplies have to
+        be routed anyway.
+  \item \textbf{Interleaving buses.} Alternate the bits of different buses. This does not remove
+        cross-talk \emph{noise}, but if the buses switch at different times, it reduces the
+        timing push-out (delay increase when neighbours switch in the opposite direction).
+  \item \textbf{Orthogonal layers.} Adjacent metal layers run perpendicular to each other
+        (good for routing as well). Signals on adjacent layers only couple through the small
+        crossing area. Parallel routes then are two layers apart, i.e.\ two dielectric
+        thicknesses between them.
+\end{enumerate}
+
+\section{Modeling Wire Resistance and Capacitance}
+
+If $R_{driver} \gg R_{wire}$, the wire resistance can be ignored and the wire is just a lumped
+capacitance. But chips are now large and drivers are fast, so the wire $RC$ becomes
+significant.
+
+\imgright[0.42]{./images/ic_lumped.png}{}{
+\textbf{Example.} A metal-5 wire, $L = 1000\,\mu$m, $W = 140$~nm: $R_{wire} = 642\,\Omega$,
+$C_{wire} = 0.15$~pF, driving a 0.2~pF load. Lumped model:
+\[
+t_p = 0.69\,RC = 0.69 \times 642\,\Omega \times 0.35\,\text{pF} \approx 0.155~\text{ns}.
+\]
+At 1~GHz this is over 15\% of the period.
+}
+(The 0.69 is $\ln 2$: the 50\% point of a single-RC step response,
+$1 - e^{-t/RC} = 0.5$.)
+
+lumped RC assumes the \emph{entire} wire capacitance is charged
+through the \emph{entire} wire resistance. In reality R and C are \emph{distributed}: the
+capacitance near the driver is charged through only a small part of the resistance. So the
+lumped model overestimates the delay.
+
+\subsection{More accurate RC models}
+\imgright[0.5]{./images/ic_tpi.png}{}{
+Split the wire into sections:
+\begin{itemize}
+  \item \textbf{T model:} resistance split around a capacitance in the middle.
+  \item \textbf{$\pi$ model:} capacitance split to the two ends of a resistance.
+\end{itemize}
+More sections (T2, $\pi$2, \ldots) approach the true distributed wire. A $\pi$1 model per
+segment is usually accurate enough and is what we use below.
+}
+
+\subsection*{When do we need RC instead of lumped C?}
+\begin{itemize}
+  \item \textbf{Short wires} inside a cell or a block: RC is negligible, lumped C is fine.
+  \item \textbf{Long wires}, typically between blocks: RC must be included once the wire
+        resistance approaches the driver resistance.
+\end{itemize}
+This is why floorplanning should be done by someone who knows the micro-architecture: place
+blocks based on \emph{which blocks talk to which}, not on their sizes and shapes, and minimize
+interconnect, especially on critical paths.
+
+\imgright[0.45]{./images/ic_length_dist.png}{}{
+\textbf{Wire length distribution.} Most wires on a chip are very short (local, intra-cell and
+intra-block). The distribution typically has a \emph{second peak}: inter-block connections.
+These cause trouble and probably need RC modeling. The longest ones are global signals (clock,
+reset, scan, \ldots), which must be engineered up front, not left to chance or fixed later.
+}
+
+\subsection*{RC after place and route}
+In the schematic, wires are just wires: their resistance is not drawn. The RC-extracted
+netlist contains the distributed R and C of each wire, and the resistors create \emph{new
+nodes} that do not exist in the schematic. This makes cross-probing between the schematic and
+the extracted netlist difficult.
+
+\subsection{Driver topology}
+\imgright[0.45]{./images/ic_topology.png}{}{
+Same 1000~$\mu$m wire (two 500~$\mu$m segments, each $R$, $C$). Which has the lower worst-case
+RC to its end points? Using the Elmore delay (next section), the wire part is
+\begin{itemize}
+  \item driver at one end: $R(2C) + RC = 3RC$,
+  \item driver in the middle: $RC$ to each end.
+\end{itemize}
+The center-driven one is $3\times$ better: each half sees only its own R and C. (The driver
+term $R_{drv}\cdot 2C$ is the same in both.)
+}
+
+%=====================================================================
+\section{Elmore Delay}
+The exact response of an RC network needs an $n$-th order differential equation. The
+\textbf{Elmore delay} is a simple first-order approximation, used by many CAD tools.
+
+\subsection{RC chain}
+\img[0.65]{./images/elmore_chain.png}{}
+\textbf{Approach 1: follow the resistors.} Break the path from the source to the target node
+into segments. Each segment contributes its resistance times \emph{all the capacitance
+downstream} of it (everything it has to help charge):
+\[
+\tau_{n3} = R_1(C_1+C_2+C_3+C_4+C_5) + R_2(C_2+C_3+C_4+C_5) + R_3(C_3+C_4+C_5).
+\]
+$R_1$ helps charge $C_1 \ldots C_5$, $R_2$ helps charge $C_2\ldots C_5$, $R_3$ helps charge
+$C_3\ldots C_5$. $R_4$, $R_5$ are not on the path to n3, so they do not count.
+
+\textbf{Approach 2: follow the capacitors.} Each capacitor contributes its value times the
+resistance it is charged through that is \emph{shared with the path} to the target:
+\[
+\tau_{n3} = C_1R_1 + C_2(R_1+R_2) + C_3(R_1+R_2+R_3) + (C_4+C_5)(R_1+R_2+R_3).
+\]
+Both give the same result. In general,
+\[
+\boxed{\tau_i = \sum_k C_k\, R_{ik}},
+\]
+where $R_{ik}$ is the resistance shared by the path from the source to node $i$ and the path
+from the source to node $k$.
+
+\subsection{Trees with branches}
+\imgright[0.42]{./images/elmore_branch.png}{}{
+\textbf{Follow the resistors:}
+\begin{align*}
+\tau_5 &= R_1(C_1+\cdots+C_5) + R_3(C_3+C_4+C_5) + R_5C_5,\\
+\tau_3 &= R_1(C_1+\cdots+C_5) + R_3(C_3+C_4+C_5).
+\end{align*}
+\textbf{Follow the caps:}
+\begin{align*}
+\tau_5 &= R_1C_1 + R_1C_2 + (R_1+R_3)C_3 \\
+&\quad + (R_1+R_3)C_4 + (R_1+R_3+R_5)C_5,\\
+\tau_3 &= R_1C_1 + R_1C_2 + (R_1+R_3)(C_3+C_4+C_5).
+\end{align*}
+}
+Note: $C_2$ is off the path, but it is still charged through $R_1$, so it contributes
+$R_1C_2$. $C_4$ shares only $R_1+R_3$ with the path to n5.
+
+\imgright[0.42]{./images/elmore_n7.png}{}{
+\textbf{Delay from $V_{in}$ to n7.} The path is $R_1, R_6, R_7$ (red). Each resistor on the path
+times the capacitance downstream of it:
+\[
+\tau_7 = R_1(C_1+\cdots+C_8) + R_6(C_6+C_7+C_8) + R_7(C_7+C_8).
+\]
+The whole upper branch ($C_2\ldots C_5$) only shares $R_1$ with the path.
+}
+
+\subsection{RC delay grows quadratically with length}
+Split a wire of length $L$ (resistance $rL$, capacitance $cL$) into $N$ equal sections. By
+Elmore,
+\[
+\tau = \sum_{i=1}^{N} \frac{rL}{N}\cdot\frac{cL}{N}\,(N-i+1)
+= rc L^2\,\frac{N+1}{2N} \;\xrightarrow{N\to\infty}\; \frac{rcL^2}{2}.
+\]
+Two things follow: the distributed wire has half the delay of the lumped model ($rcL^2$), and
+the delay grows with $L^2$. Doubling the wire length makes the wire delay $4\times$.
+
+\subsection*{Example: a 2000~$\mu$m wire}
+\img[0.7]{./images/ic_norepeater.png}{}
+M5, 140~nm wide, $C_{wire} = 0.3$~pF, load 0.1~pF, driver $R_{eq} = 300\,\Omega$. Each
+1000~$\mu$m segment is a $\pi$ model (642~$\Omega$, $0.075 + 0.075$~pF), so the middle node gets
+$0.075+0.075 = 0.15$~pF. Elmore delay to the end:
+\[
+300 \times 0.4\,\text{pF} + 642 \times 0.325\,\text{pF} + 642 \times 0.175\,\text{pF}
+= 120 + 208.65 + 112.35 \approx 441~\text{ps}.
+\]
+At 1~GHz this is significant. What can we do?
+
+\subsection{Use repeaters}
+\img[0.78]{./images/ic_repeater.png}{}
+Add a repeater (inverter) in the middle with $R_{eq} = 300\,\Omega$ and 10~fF input
+capacitance:
+\begin{align*}
+\tau &= \underbrace{300(0.075+0.075+0.01)}_{48} + \underbrace{642(0.075+0.01)}_{54.57}
+      + \underbrace{300(0.075+0.075+0.1)}_{75\ (\text{repeater})} + \underbrace{642(0.075+0.1)}_{112.35}\\
+     &\approx 290~\text{ps}.
+\end{align*}
+
+\subsection*{How does the repeater help?}
+\begin{itemize}
+  \item Without the repeater, the driver and the first segment see \emph{all} the downstream
+        capacitance (0.4 and 0.325~pF). With it, everything after the repeater is replaced by
+        its fixed 10~fF input. The first two terms drop from $120+208.65 = 328.65$~ps to
+        $48 + 54.57 = 102.57$~ps, a saving of 226.08~ps.
+  \item The repeater adds its own delay (75~ps), but it is worth it: net saving
+        $226.08 - 75 = 151.08$~ps ($441 \to 290$~ps).
+  \item In general, $k$ repeaters cut the wire into $k$ pieces of length $L/k$. Each piece has
+        delay $\propto (L/k)^2$, so the total wire part is $k\cdot(L/k)^2 \propto L^2/k$. With
+        $k \propto L$, the total delay grows only \emph{linearly} with $L$.
+\end{itemize}
+Inverting repeaters invert the data: use an even number of them, or propagate the inverted
+data (the example above delivers $\overline{\text{data}}$, or needs one more inverter).
+
+\end{document}

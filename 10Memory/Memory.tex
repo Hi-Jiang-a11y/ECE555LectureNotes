@@ -1,0 +1,297 @@
+%{{{
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hypcap=false]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}          % put slide screenshots in ./figs/
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% ---------- Image + text side by side ----------
+% \imgleft[img width]{file}{caption}{text}   image on the left,  text on the right
+% \imgright[img width]{file}{caption}{text}  image on the right, text on the left
+% img width is a fraction of \linewidth (default 0.4). Leave caption empty {} for none.
+\newcommand{\sidecap}[1]{\if\relax\detokenize{#1}\relax\else\captionof{figure}{#1}\fi}
+
+\newcommand{\imgleft}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\par\medskip}
+
+\newcommand{\imgright}[4][0.4]{%
+  \par\noindent
+  \begin{minipage}[c]{\dimexpr(0.96\linewidth-#1\linewidth)}
+    #4
+  \end{minipage}\hfill
+  \begin{minipage}[c]{#1\linewidth}
+    \centering\includegraphics[width=\linewidth]{#2}\sidecap{#3}
+  \end{minipage}\par\medskip}
+
+% \img[width]{file}{caption}  centered full-width image
+\newcommand{\img}[3][0.7]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{#2}\sidecap{#3}
+  \end{center}}
+
+% ---------- Compact title ----------
+\makeatletter
+\renewcommand{\maketitle}{%
+  {\centering
+    {\LARGE\bfseries\@title\par}\vspace{0.3em}
+    {\small\@author\ifx\@date\@empty\else\quad\@date\fi\par}}
+  \vspace{1em}}
+\makeatother
+%}}}
+
+% ---------- Document ----------
+\title{Lecture Notes 10: Memory, ROM and SRAM}
+\author{NeoJuliet}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Types of Memory}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\multicolumn{2}{|c|}{Read-write memory (volatile)} & Non-volatile read-write & Read-only (ROM)\\
+\hline
+Random access & Non-random access & & \\ \hline
+Register file (RF) & FIFO, LIFO & EPROM & Mask-programmed \\
+SRAM (static) & Shift register & E$^2$PROM & Programmable (PROM) \\
+DRAM (dynamic) & CAM & Flash & \\ \hline
+\end{tabular}
+\end{center}
+Register file variants: (a) 1 read port, 1 write port (queue); (b) multiple read ports, 1 write
+port; (c) multiple read and write ports.
+
+\textbf{Common to all memories:} $N$ words, each $M$ bits wide; laid out as arrays; accessed by
+encoded addresses; implemented as dynamic circuits (precharge, then discharge).
+
+\subsection{Volatile: SRAM vs.\ DRAM}
+\img[0.7]{./images/sram_dram.png}{}
+\begin{itemize}
+  \item \textbf{SRAM:} 6 transistors. The cross-coupled inverters (the bistable loop of Lecture
+        Notes 08) hold the data as long as power is on. Fast, but large.
+  \item \textbf{DRAM:} 1 transistor $+$ 1 capacitor. The bit is charge on $C_S$; it leaks away,
+        so it must be refreshed periodically, and a read disturbs it. Very dense, slower.
+\end{itemize}
+
+\subsection{Non-volatile memories}
+\imgright[0.46]{./images/nvm.png}{}{
+Keeping data without power by storing it in a physical state instead of charge on a node:
+\begin{itemize}
+  \item \textbf{PCM:} crystalline (low R) vs.\ amorphous (high R) phase, switched by heating.
+  \item \textbf{RRAM:} a conductive filament of oxygen vacancies is formed or broken.
+  \item \textbf{STT-MRAM:} free magnet parallel / anti-parallel to the fixed magnet (low / high
+        tunnelling resistance).
+  \item \textbf{Floating gate (Flash):} charge trapped on the floating gate shifts $V_T$.
+  \item \textbf{FeFET:} polarization of a ferroelectric gate layer shifts $V_T$.
+\end{itemize}
+}
+
+\section{Memory Organization}
+\imgleft[0.48]{./images/mem_org.png}{}{
+\begin{itemize}
+  \item Cells in a 2-D array. Each \textbf{word line} (row) connects the cells of one row; each
+        column has \textbf{bit lines}.
+  \item The \textbf{row decoder} turns the row address into one active word line.
+  \item \textbf{Bit-line conditioning / precharge} sets the bit lines before an access.
+  \item The \textbf{column mux} (column address) selects which columns go to the
+        \textbf{sense amplifiers}, then to the output \textbf{latches}.
+  \item RE / WE: read and write enables.
+\end{itemize}
+}
+
+\subsection*{Bit interleaving}
+\img[0.7]{./images/mem_interleave.png}{}
+One physical row usually holds several words. They are stored \emph{interleaved}: the same bit
+of all the words sits next to each other, and a column mux per bit picks one word. Benefits:
+each sense amplifier gets several columns of pitch (easier layout), and a particle strike that
+upsets neighbouring cells hits \emph{different words} (one bit each), which error correction can
+fix.
+
+\subsection*{Hierarchical banking}
+\imgright[0.45]{./images/mem_banking.png}{}{
+Split a big array into blocks (banks) on a global data bus:
+\begin{itemize}
+  \item better aspect ratio,
+  \item shorter wires inside each block (less RC, Lecture Notes 09),
+  \item the block address activates only one block $\Rightarrow$ power savings.
+\end{itemize}
+}
+
+\subsection*{Read/write timing}
+\imgleft[0.5]{./images/mem_timing.png}{}{
+Address and control come from positive-edge flip-flops. The bit lines are \emph{precharged} in
+one clock phase and \emph{evaluated} (read or written) in the other. The address must be stable
+before the bit lines are evaluated, so the decoder must finish during the precharge phase (a
+setup constraint, Lecture Notes 08). Outside the evaluate phase, data\_out shows the precharge
+state.
+}
+
+%=====================================================================
+\section{ROM}
+
+\subsection{Construction and operation}
+\img[0.72]{./images/rom_array.png}{}
+\begin{itemize}
+  \item \textbf{Precharge} (clk high, precharge\_n low): the pMOS pulls every bit line to
+        $V_{DD}$.
+  \item \textbf{Evaluate} (clk low): the decoder raises one word line. At each intersection
+        there is an nMOS whose drain is either \emph{connected} to the bit line or not.
+        Connected: it pulls the bit line to 0. Not connected: the bit line stays at 1.
+  \item So, \emph{before the output inverter}, a connected transistor stores 0 and a missing
+        connection stores 1. In the figure: WL[1] has both connected (0 0), WL[2] only on BL1
+        (1 0). The output inverter flips it: d\_out $= \overline{\text{BL}}$.
+  \item \textbf{Half keepers} (a pMOS from $V_{DD}$ to the bit line, gated by the output
+        inverter, not drawn) keep a high bit line from slowly discharging by leakage.
+  \item The bit line is sensed by an inverter, which should be \textbf{high skew} (high switching
+        point, strong pMOS). The bit line then only needs to discharge a little to flip it, so
+        the read is faster.
+\end{itemize}
+
+\subsection{Programming the ROM}
+How the data is put in: a transistor either can pull its bit line down or not.
+\begin{itemize}
+  \item \textbf{Diffusion programmed:} the diffusion (the transistor itself) is present or
+        absent. Contacts can be shared between adjacent cells, so it has the \emph{smallest area},
+        but the content is fixed early in the manufacturing flow.
+  \item \textbf{Contact/via programmed:} every transistor exists; the drain contact is present
+        or not. It can be changed late in manufacturing (faster turnaround for edits), but
+        diffusion spacing rules and unshared contacts give a \emph{larger area}.
+\end{itemize}
+\begin{center}
+  \begin{minipage}[c]{0.46\linewidth}
+    \centering\includegraphics[width=\linewidth]{./images/rom_diffusion.png}\\
+    {\small diffusion programmed}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.4\linewidth}
+    \centering\includegraphics[width=\linewidth]{./images/rom_contact.png}\\
+    {\small contact programmed}
+  \end{minipage}
+\end{center}
+
+\subsection{Speed limiters and how to fix them}
+\begin{enumerate}
+  \item \textbf{Address decode:} the address must pass through the decoder before any word
+        line can rise. $\Rightarrow$ In the timing architecture, give the decoder a decent
+        ``chunk'' of the clock period for setup.
+  \item \textbf{Word-line RC:} the WL is a long poly line ($r_{word}$, $c_{word}$) loaded by
+        every cell gate. $\Rightarrow$ Drive it with a strong inverter, and drive it from the
+        \emph{center} outward.
+  \item \textbf{Bit-line capacitance and RC:} every cell on the column adds drain capacitance
+        $C_{bit}$. $\Rightarrow$ Keep parasitics low and don't make bit lines too long: use more
+        columns and fewer rows.
+\end{enumerate}
+
+\imgright[0.5]{./images/rom_wl_drive.png}{}{
+\textbf{Decoder in the middle.} Same area, but each word line is half as long. Since wire RC
+grows with $L^2$ (Lecture Notes 09), each half has $(R/2)(C/2) = RC/4$: a $4\times$ smaller WL
+RC. This is the same idea as center-driving a wire.
+}
+
+\imgright[0.48]{./images/rom_decoder.png}{}{
+\textbf{The decoder} is a wide AND per word line (here 6 address bits $\to$ 64 WLs). It is built
+hierarchically to keep the fan-in low (NAND3 + NOR2 + AND with the WL enable WLE). Layout trick:
+the address and its complement run in one metal layer (M2), the gate inputs in an orthogonal
+layer (M1); which address a gate decodes is ``programmed'' by where the M1/M2 vias are placed.
+}
+
+\imgright[0.4]{./images/rom_split_bl.png}{}{
+\textbf{Split bit lines.} Two 128-row arrays sharing one sense circuit have half-length bit lines,
+so less RC and a faster read. One bit of the address picks the array, so the other one stays in
+the precharge state. Most of the power goes into re-precharging discharged bit lines, so this
+saves a lot of power. The cost: precharge and column decode are duplicated, so the single
+256-row array is smaller.
+}
+
+\imgright[0.45]{./images/rom_floorplan.png}{}{
+\textbf{Example floorplan: 8k-entry $\times$ 16-bit ROM.} Each bit-plane block is
+$128 \times 256$; $256 = 32 \times 8$, i.e.\ 32 words of 8 bits per row with a 32:1 column decode.
+Top and bottom halves share the bit-line sense (split bit lines), and the row decoders sit in
+the middle (center-driven WLs). Entries: $2 \times 128 \times 32 = 8192$; bits: [15:8] $+$
+[7:0] $= 16$.
+}
+
+%=====================================================================
+\section{SRAM}
+
+\subsection{6T cell}
+\imgright[0.45]{./images/sram6t.png}{}{
+The same cross-coupled inverter pair (4 transistors: M1--M4) plus two nMOS access transistors
+(M5, M6) controlled by the word line, connecting the storage nodes $\overline{Q}$, Q to the bit
+lines BL$_n$, BL. The same access transistors are used to read and to write.
+}
+
+\subsection{Read}
+\imgright[0.45]{./images/sram_read.png}{}{
+\begin{enumerate}
+  \item Precharge both bit lines to $V_{DD}$.
+  \item Raise the WL of the chosen word.
+  \item The side storing 0 (here Q) pulls its bit line low through M6 and M3 (read current).
+        The other bit line stays high.
+\end{enumerate}
+A sense amplifier detects the small difference $\Delta V$ between BL and BL$_n$.
+}
+\textbf{Read stability.} During the read, current flows from BL into Q, so Q rises a little
+above 0. If it rose above the switching point of the other inverter, the cell would flip (read
+upset). So the pull-down M3 must be stronger than the access M6: $W_{pull\text{-}down} >
+W_{access}$. (On the slides: W3 $>$ W1.)
+
+\subsection{Write}
+\imgright[0.45]{./images/sram_write.png}{}{
+\begin{enumerate}
+  \item Precharge, then drive the bit lines to the new value: to write ``1'' (Q $=1$),
+        BL $=1$, BL$_n = 0$; to write ``0'', BL $=0$, BL$_n = 1$.
+  \item Raise the WL of the target word.
+  \item Wait long enough to pull $\overline{Q}$/Q to their new values.
+\end{enumerate}
+}
+Here BL$_n = 0$ pulls $\overline{Q}$ down through M5, fighting the pull-up M2. Once
+$\overline{Q}$ drops below the switching point, the loop flips and Q goes to 1. So the access
+transistor must be stronger than the pull-up: $W_{access} > W_{pull\text{-}up}$ (W1 $>$ W2).
+Together with read stability: \textbf{pull-down $>$ access $>$ pull-up}.
+
+A write happens only at the intersection of an active WL and a driven bit-line pair. Columns
+that are not written keep both bit lines in the precharge state, so their cells on the active
+WL just see a read.
+
+\subsection{Read path and timing}
+\imgright[0.42]{./images/sram_readpath.png}{}{
+Each column has precharge devices (precharge\_n) and a column-decode device (c\_dec) that
+connects the selected column's BL/BL$_n$ to the shared sense / sense\_n lines feeding one sense
+amplifier.
+}
+\img[0.62]{./images/sram_timing.png}{}
+Precharge (precharge\_n low) while the address settles, then evaluate: WL rises, one bit line
+starts to droop. When the difference $\Delta V$ is large enough, the sense amplifier is enabled
+(SAE) and data\_out is valid. Waiting for a full swing would be far too slow, because the bit
+line has a large capacitance and the cell current is small.
+
+\subsection{Digital-style sense amplifier}
+\imgright[0.33]{./images/sense_amp.png}{}{
+\begin{itemize}
+  \item The heart of the sense amp is the \textbf{strong positive feedback of two back-to-back
+        inverters} (again the bistable latch): a small $\Delta V$ on sense/sense\_n is amplified
+        to full rails once SAE turns on the tail nMOS.
+  \item \textbf{Isolate devices} separate the sense nodes from the highly capacitive bit lines
+        once the SA is enabled, so the SA does not have to drive the BL capacitance to the full
+        rails (faster, less power).
+  \item The isolate devices can also serve as the column-decode devices.
+  \item precharge\_n equalizes the sense nodes before each read.
+\end{itemize}
+}
+
+\end{document}
